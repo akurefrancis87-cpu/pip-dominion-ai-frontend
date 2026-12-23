@@ -309,6 +309,7 @@ body.dark .quote-values .ask { color:#40c99a; }
             </div>
             <div class="timeframe-favorites" id="favoriteTimeframes" aria-label="Favourite timeframes"></div>
             <button type="button" class="action-btn" id="analyzeMarketButton">Analyse Market</button>
+            <button type="button" class="outline-btn" id="goToLatestCandles" title="Jump to the latest candles" aria-label="Go to latest candles">◎ Latest</button>
             <span class="small" id="selectedQuote">Waiting for live bid / ask…</span>
             <span class="small" id="chartStatus">Loading historical candles…</span>
           </div>
@@ -477,23 +478,27 @@ const MARKET_SYMBOLS = {
     ["AUDUSD","Australian Dollar / US Dollar"],["USDCAD","US Dollar / Canadian Dollar"],
     ["USDCHF","US Dollar / Swiss Franc"],["NZDUSD","New Zealand Dollar / US Dollar"],
     ["EURJPY","Euro / Japanese Yen"],["GBPJPY","Pound / Japanese Yen"],["EURGBP","Euro / Pound"],
-    ["AUDJPY","Australian Dollar / Japanese Yen"],["EURAUD","Euro / Australian Dollar"]
+    ["AUDJPY","Australian Dollar / Japanese Yen"],["EURAUD","Euro / Australian Dollar"],
+    ["EURCHF","Euro / Swiss Franc"],["EURCAD","Euro / Canadian Dollar"],["EURNZD","Euro / New Zealand Dollar"],
+    ["GBPCHF","Pound / Swiss Franc"],["GBPCAD","Pound / Canadian Dollar"],["GBPAUD","Pound / Australian Dollar"],
+    ["GBPNZD","Pound / New Zealand Dollar"],["AUDCAD","Australian Dollar / Canadian Dollar"],
+    ["AUDCHF","Australian Dollar / Swiss Franc"],["AUDNZD","Australian Dollar / New Zealand Dollar"],
+    ["CADJPY","Canadian Dollar / Japanese Yen"],["CADCHF","Canadian Dollar / Swiss Franc"],
+    ["CHFJPY","Swiss Franc / Japanese Yen"],["NZDJPY","New Zealand Dollar / Japanese Yen"],
+    ["NZDCAD","New Zealand Dollar / Canadian Dollar"],["NZDCHF","New Zealand Dollar / Swiss Franc"]
   ],
   commodities: [
-    ["XAUUSD","Gold / US Dollar"],["XAGUSD","Silver / US Dollar"],["XPTUSD","Platinum / US Dollar"],
-    ["XCUUSD","Copper / US Dollar"],["WTIUSD","WTI Crude Oil"],["UKOUSD","Brent Crude Oil"],
-    ["NATGAS","Natural Gas"],["CORNUSD","Corn / US Dollar"]
+    ["XAUUSD","Gold / US Dollar"],["UKOUSD","Brent Crude Oil"],["WTIUSD","WTI / Crude Oil"],
+    ["XAGUSD","Silver / US Dollar"]
   ],
   crypto: [
-    ["BTCUSD","Bitcoin / US Dollar"],["ETHUSD","Ethereum / US Dollar"],["SOLUSD","Solana / US Dollar"],
-    ["XRPUSD","XRP / US Dollar"],["LTCUSD","Litecoin / US Dollar"],["BCHUSD","Bitcoin Cash / US Dollar"],
-    ["ADAUSD","Cardano / US Dollar"],["DOGEUSD","Dogecoin / US Dollar"]
+    ["BTCUSD","Bitcoin / US Dollar"]
   ]
 };
 
 function priceDigits(symbol) {
   if (symbol === "USDJPY" || symbol.endsWith("JPY")) return 3;
-  if (["XAUUSD","XAGUSD","XPTUSD","XCUUSD","WTIUSD","UKOUSD","NATGAS","CORNUSD","BTCUSD","ETHUSD","SOLUSD","XRPUSD","LTCUSD","BCHUSD","ADAUSD","DOGEUSD"].includes(symbol)) return 2;
+  if (["XAUUSD","XAGUSD","WTIUSD","UKOUSD","BTCUSD"].includes(symbol)) return 2;
   return 5;
 }
 function formatPrice(value, symbol) {
@@ -540,6 +545,32 @@ function updateQuoteRows(market, symbol, quote) {
     .forEach(node => { node.innerHTML = html; });
 }
 let quoteRefreshInFlight = false;
+let watchlistQuoteIndex = 0;
+let watchlistQuoteInFlight = false;
+async function refreshWatchlistQuotes() {
+  if (watchlistQuoteInFlight) return;
+  const pairs = MARKET_SYMBOLS[chartMarket.value] || [];
+  if (pairs.length < 2) return;
+  const selected = currentInstrument().symbol;
+  const candidates = pairs.filter(([symbol]) => symbol !== selected);
+  if (!candidates.length) return;
+  const [symbol] = candidates[watchlistQuoteIndex % candidates.length];
+  watchlistQuoteIndex = (watchlistQuoteIndex + 1) % candidates.length;
+  watchlistQuoteInFlight = true;
+  try {
+    const response = await fetch(API_BASE_URL + "/api/market/quote/" +
+      encodeURIComponent(chartMarket.value) + "/" + encodeURIComponent(symbol), {cache:"no-store"});
+    const quote = await response.json();
+    if (response.ok && quote.status === "connected" &&
+        Number.isFinite(Number(quote.bid)) && Number.isFinite(Number(quote.ask))) {
+      updateQuoteRows(chartMarket.value, symbol, quote);
+    }
+  } catch (error) {
+    console.warn("Watchlist quote unavailable for " + symbol, error);
+  } finally {
+    watchlistQuoteInFlight = false;
+  }
+}
 async function refreshMarketQuotes() {
   if (quoteRefreshInFlight) return;
   const instrument = currentInstrument();
@@ -654,7 +685,7 @@ function setupMarketChart() {
     layout: {background:{color:getComputedStyle(document.body).getPropertyValue("--panel").trim() || "#ffffff"},textColor:getComputedStyle(document.body).getPropertyValue("--text").trim() || "#17243a"},
     grid: {vertLines:{color:"#e5eaf1"},horzLines:{color:"#e5eaf1"}},
     rightPriceScale:{borderColor:"#9aaac0"},
-    timeScale:{borderColor:"#9aaac0",timeVisible:true,secondsVisible:false},
+    timeScale:{borderColor:"#9aaac0",timeVisible:true,secondsVisible:false,barSpacing:8,minBarSpacing:3,rightOffset:5},
     crosshair:{mode:LightweightCharts.CrosshairMode.Normal}
   });
   candleSeries = marketChart.addCandlestickSeries({
@@ -778,6 +809,9 @@ chartSymbol.addEventListener("change", () => {
   connectLiveStream();
   refreshMarketQuotes();
 });
+document.getElementById("goToLatestCandles").addEventListener("click", () => {
+  if (marketChart) marketChart.timeScale().scrollToRealTime();
+});
 document.getElementById("analyzeMarketButton").addEventListener("click", async () => {
   const instrument = currentInstrument();
   analysisResult.textContent = "Analysing " + instrument.symbol + " on " + selectedInterval + "…";
@@ -807,6 +841,7 @@ renderWatchlists();
 renderFavoriteTimeframes();
 refreshMarketQuotes();
 setInterval(refreshMarketQuotes, 5000);
+setInterval(refreshWatchlistQuotes, 5000);
 setupMarketChart();
 setInterval(loadMarketCandles, 60000);
 </script>
