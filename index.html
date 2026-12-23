@@ -822,8 +822,18 @@ function initializeDrawingTools() {
     if(drawingPointerAction?.kind==="create"){
       const end=pointFromPointer(event);
       if(end){
-        drawings.push({type:drawingPointerAction.type,a:drawingPointerAction.start,b:end});
-        saveDrawings(); renderDrawings();
+        let start=drawingPointerAction.start;
+        let finish=end;
+        if(drawingPointerAction.type==="rectangle"){
+          const left=Math.min(start.x,finish.x), right=Math.max(start.x,finish.x);
+          const top=Math.min(start.y,finish.y), bottom=Math.max(start.y,finish.y);
+          start=pointFromChartCoordinates(left,top);
+          finish=pointFromChartCoordinates(right,bottom);
+        }
+        if(start && finish){
+          drawings.push({type:drawingPointerAction.type,a:start,b:finish});
+          saveDrawings(); renderDrawings();
+        }
       }
       drawingPointerAction=null; drawingStart=null; drawingPreview=null;
       suppressDrawingClick=true;
@@ -839,19 +849,24 @@ function initializeDrawingTools() {
     if(drawingPointerAction){drawingPointerAction=null;drawingStart=null;drawingPreview=null;renderDrawings();}
     if(drawingDrag){drawingDrag=null;saveDrawings();renderDrawings();}
   });
-  drawingOverlay.addEventListener("mouseleave",() => { drawingPreview=null; renderDrawings(); });
   renderDrawings();
 }
-function pointFromPointer(event) {
-  const rect = drawingOverlay.getBoundingClientRect();
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
+function pointFromChartCoordinates(x,y) {
   if (!marketChart || !candleSeries) return null;
-  const time = marketChart.timeScale().coordinateToTime(x);
-  const price = candleSeries.coordinateToPrice(y);
-  if (time == null || !Number.isFinite(Number(price))) return null;
-  const timestamp = typeof time === "number" ? time : Math.floor(Date.UTC(time.year,time.month-1,time.day)/1000);
-  return {time:timestamp,price:Number(price),x,y};
+  const timeScale=marketChart.timeScale();
+  const plotWidth=Math.max(1,timeScale.width());
+  const chartHeight=document.getElementById("marketChart").clientHeight;
+  const safeX=Math.max(0,Math.min(plotWidth-1,x));
+  const safeY=Math.max(0,Math.min(chartHeight-1,y));
+  const time=timeScale.coordinateToTime(safeX);
+  const price=candleSeries.coordinateToPrice(safeY);
+  if(time==null || !Number.isFinite(Number(price))) return null;
+  const timestamp=typeof time==="number" ? time : Math.floor(Date.UTC(time.year,time.month-1,time.day)/1000);
+  return {time:timestamp,price:Number(price),x:safeX,y:safeY};
+}
+function pointFromPointer(event) {
+  const rect=drawingOverlay.getBoundingClientRect();
+  return pointFromChartCoordinates(event.clientX-rect.left,event.clientY-rect.top);
 }
 function handleDrawingClick(event) {
   if (drawingTool === "cursor") return;
