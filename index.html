@@ -728,6 +728,7 @@ function applySymbolPriceFormat() {
 let drawingTool = "cursor";
 let drawings = [];
 let selectedDrawingIndex = -1;
+let drawingDrag = null;
 let drawingsForInstrument = "";
 let drawingStart = null;
 let drawingPreview = null;
@@ -766,7 +767,7 @@ function initializeDrawingTools() {
       if(deleteButton) deleteButton.disabled=true;
       const hints = {
         cursor:"Cursor selected: drag and zoom the chart normally.",
-        select:"Select mode: click an existing drawing, then press ✕ to delete only that drawing.",
+        select:"Select a drawing, then drag it to move it. Use ✕ to delete the selected drawing.",
         trendline:"Trend line: click the first point, then click the second point.",
         horizontal:"Horizontal line: click the price level.",
         vertical:"Vertical line: click the time position.",
@@ -793,7 +794,23 @@ function initializeDrawingTools() {
     drawings=[]; selectedDrawingIndex=-1; drawingStart=null; drawingPreview=null; document.getElementById("deleteDrawing").disabled=true; saveDrawings(); renderDrawings();
   });
   drawingOverlay.addEventListener("click",handleDrawingClick);
-  drawingOverlay.addEventListener("mousemove",handleDrawingMove);
+  drawingOverlay.addEventListener("pointerdown",event=>{
+    if(drawingTool!=="select" || selectedDrawingIndex<0 || !drawings[selectedDrawingIndex]) return;
+    const point=pointFromPointer(event);
+    if(!point) return;
+    drawingDrag={index:selectedDrawingIndex,start:point,original:JSON.parse(JSON.stringify(drawings[selectedDrawingIndex]))};
+    drawingOverlay.setPointerCapture(event.pointerId);
+  });
+  drawingOverlay.addEventListener("pointermove",handleDrawingMove);
+  drawingOverlay.addEventListener("pointerup",()=>{
+    if(!drawingDrag) return;
+    drawingDrag=null; saveDrawings(); renderDrawings();
+    drawingHint.textContent="Drawing position updated and saved.";
+  });
+  drawingOverlay.addEventListener("pointercancel",()=>{
+    if(!drawingDrag) return;
+    drawingDrag=null; saveDrawings(); renderDrawings();
+  });
   drawingOverlay.addEventListener("mouseleave",() => { drawingPreview=null; renderDrawings(); });
   renderDrawings();
 }
@@ -868,6 +885,18 @@ function handleDrawingClick(event) {
   }
 }
 function handleDrawingMove(event) {
+  if(drawingDrag) {
+    const point=pointFromPointer(event);
+    if(!point) return;
+    const dt=point.time-drawingDrag.start.time;
+    const dp=point.price-drawingDrag.start.price;
+    const moved=JSON.parse(JSON.stringify(drawingDrag.original));
+    moved.a.time+=dt; moved.a.price+=dp;
+    if(moved.b){moved.b.time+=dt;moved.b.price+=dp;}
+    drawings[drawingDrag.index]=moved;
+    renderDrawings();
+    return;
+  }
   if (!drawingStart || (drawingTool !== "trendline" && drawingTool !== "rectangle")) return;
   drawingPreview=pointFromPointer(event);
   renderDrawings();
