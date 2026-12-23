@@ -1087,6 +1087,8 @@ async function loadMarketCandles() {
     const firstTime = new Date(historical[0].time * 1000).toISOString();
     const lastTime = new Date(historical[historical.length - 1].time * 1000).toISOString();
     chartStatus.textContent = instrument.symbol + " · " + selectedInterval + " · " + historical.length + " candles loaded · " + firstTime + " to " + lastTime;
+    // Automatically analyse the instrument and timeframe currently shown on the chart.
+    analyseCurrentMarket(true);
   } catch (error) {
     if (requestId === chartRequestId) chartStatus.textContent = error.message;
     console.error("Market chart error", error);
@@ -1180,12 +1182,22 @@ chartSymbol.addEventListener("change", () => {
 document.getElementById("goToLatestCandles").addEventListener("click", () => {
   if (marketChart) marketChart.timeScale().scrollToRealTime();
 });
-document.getElementById("analyzeMarketButton").addEventListener("click", async () => {
+let marketAnalysisRequestId = 0;
+async function analyseCurrentMarket(showLoading = true) {
   const instrument = currentInstrument();
-  analysisResult.textContent = "Analysing " + instrument.symbol + " on " + selectedInterval + "…";
+  const requestId = ++marketAnalysisRequestId;
+  if (!instrument.market || !instrument.symbol) return;
+  if (showLoading) {
+    analysisResult.textContent = "Automatically analysing " + instrument.symbol + " on " + selectedInterval + "…";
+  }
   try {
-    const response = await fetch(API_BASE_URL + "/api/market/analyze/" + instrument.market + "/" + instrument.symbol + "?interval=" + selectedInterval, {cache:"no-store"});
+    const response = await fetch(API_BASE_URL + "/api/market/analyze/" +
+      encodeURIComponent(instrument.market) + "/" + encodeURIComponent(instrument.symbol) +
+      "?interval=" + encodeURIComponent(selectedInterval), {cache:"no-store"});
     const result = await response.json();
+    if (requestId !== marketAnalysisRequestId) return;
+    if (currentInstrument().market !== instrument.market ||
+        currentInstrument().symbol !== instrument.symbol || selectedInterval !== result.interval) return;
     if (!response.ok) throw new Error(result.detail || "Analysis request failed.");
     const setup = result.setup;
     analysisResult.innerHTML =
@@ -1200,9 +1212,12 @@ document.getElementById("analyzeMarketButton").addEventListener("click", async (
       (setup ? '<div class="analysis-line"><strong>Potential setup:</strong> ' + setup.direction + ' · ' + setup.entry_type + '</div><div class="analysis-line"><strong>Entry:</strong> ' + setup.entry + ' · <strong>SL:</strong> ' + setup.stop_loss + '</div><div class="analysis-line"><strong>TP1 (1:2):</strong> ' + setup.take_profit_1 + ' · <strong>TP2 (1:3):</strong> ' + setup.take_profit_2 + '</div>' : '<div class="analysis-line"><strong>Trade setup:</strong> No qualifying setup. No entry recommendation.</div>') +
       '<div style="margin-top:9px;font-size:11px">' + result.disclaimer + '</div>';
   } catch (error) {
-    analysisResult.textContent = error.message;
+    if (requestId === marketAnalysisRequestId) {
+      analysisResult.textContent = "Analysis unavailable: " + error.message;
+    }
   }
-});
+}
+document.getElementById("analyzeMarketButton").addEventListener("click", () => analyseCurrentMarket(true));
 
 renderPairOptions("XAUUSD");
 renderWatchlists();
