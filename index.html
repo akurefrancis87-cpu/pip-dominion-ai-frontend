@@ -330,11 +330,13 @@ body.dark .quote-values .ask { color:#40c99a; }
           <div class="chart-workspace">
             <div class="drawing-toolbar" id="drawingToolbar" aria-label="Chart drawing tools">
               <button type="button" data-draw="cursor" class="active" title="Cursor / chart navigation">↖</button>
+              <button type="button" data-draw="select" title="Select an existing drawing to delete">⌖</button>
               <button type="button" data-draw="trendline" title="Trend line">╱</button>
               <button type="button" data-draw="horizontal" title="Horizontal price line">━</button>
               <button type="button" data-draw="vertical" title="Vertical time line">┃</button>
               <button type="button" data-draw="rectangle" title="Rectangle zone">▱</button>
               <button type="button" data-draw="text" title="Add text note">T</button>
+              <button type="button" id="deleteDrawing" title="Delete selected drawing" disabled>✕</button>
               <button type="button" id="undoDrawing" title="Undo last drawing">↶</button>
               <button type="button" id="clearDrawings" title="Clear all drawings">⌫</button>
             </div>
@@ -725,6 +727,7 @@ function applySymbolPriceFormat() {
 
 let drawingTool = "cursor";
 let drawings = [];
+let selectedDrawingIndex = -1;
 let drawingsForInstrument = "";
 let drawingStart = null;
 let drawingPreview = null;
@@ -758,8 +761,12 @@ function initializeDrawingTools() {
       drawingPreview = null;
       toolbar.querySelectorAll("[data-draw]").forEach(item => item.classList.toggle("active",item === button));
       drawingOverlay.classList.toggle("active",drawingTool !== "cursor");
+      selectedDrawingIndex=-1;
+      const deleteButton=document.getElementById("deleteDrawing");
+      if(deleteButton) deleteButton.disabled=true;
       const hints = {
         cursor:"Cursor selected: drag and zoom the chart normally.",
+        select:"Select mode: click an existing drawing, then press ✕ to delete only that drawing.",
         trendline:"Trend line: click the first point, then click the second point.",
         horizontal:"Horizontal line: click the price level.",
         vertical:"Vertical line: click the time position.",
@@ -769,11 +776,21 @@ function initializeDrawingTools() {
       drawingHint.textContent = hints[drawingTool] || "";
     });
   });
+  document.getElementById("deleteDrawing").addEventListener("click",() => {
+    if(selectedDrawingIndex<0 || selectedDrawingIndex>=drawings.length) return;
+    drawings.splice(selectedDrawingIndex,1);
+    selectedDrawingIndex=-1;
+    document.getElementById("deleteDrawing").disabled=true;
+    saveDrawings(); renderDrawings();
+    drawingHint.textContent="Selected drawing deleted.";
+  });
   document.getElementById("undoDrawing").addEventListener("click",() => {
-    drawings.pop(); saveDrawings(); renderDrawings();
+    drawings.pop(); selectedDrawingIndex=-1;
+    document.getElementById("deleteDrawing").disabled=true;
+    saveDrawings(); renderDrawings();
   });
   document.getElementById("clearDrawings").addEventListener("click",() => {
-    drawings=[]; drawingStart=null; drawingPreview=null; saveDrawings(); renderDrawings();
+    drawings=[]; selectedDrawingIndex=-1; drawingStart=null; drawingPreview=null; document.getElementById("deleteDrawing").disabled=true; saveDrawings(); renderDrawings();
   });
   drawingOverlay.addEventListener("click",handleDrawingClick);
   drawingOverlay.addEventListener("mousemove",handleDrawingMove);
@@ -794,6 +811,38 @@ function pointFromPointer(event) {
 function handleDrawingClick(event) {
   if (drawingTool === "cursor") return;
   const point = pointFromPointer(event);
+  if (drawingTool === "select") {
+    if (!point) return;
+    let bestIndex=-1, bestDistance=12;
+    const xFor=time=>marketChart.timeScale().timeToCoordinate(time);
+    const yFor=price=>candleSeries.priceToCoordinate(price);
+    const segmentDistance=(px,py,x1,y1,x2,y2)=>{
+      const dx=x2-x1,dy=y2-y1,len=dx*dx+dy*dy;
+      const t=len?Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/len)):0;
+      return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+    };
+    drawings.forEach((item,index)=>{
+      const x1=xFor(item.a.time),y1=yFor(item.a.price);
+      if(x1==null||y1==null)return;
+      const x2=item.b?xFor(item.b.time):x1,y2=item.b?yFor(item.b.price):y1;
+      let distance=Infinity;
+      if(item.type==="horizontal") distance=Math.abs(point.y-y1);
+      else if(item.type==="vertical") distance=Math.abs(point.x-x1);
+      else if(item.type==="trendline") distance=segmentDistance(point.x,point.y,x1,y1,x2,y2);
+      else if(item.type==="rectangle") {
+        const left=Math.min(x1,x2),right=Math.max(x1,x2),top=Math.min(y1,y2),bottom=Math.max(y1,y2);
+        if(point.x>=left&&point.x<=right&&point.y>=top&&point.y<=bottom) distance=0;
+        else distance=Math.min(segmentDistance(point.x,point.y,left,top,right,top),segmentDistance(point.x,point.y,right,top,right,bottom),segmentDistance(point.x,point.y,right,bottom,left,bottom),segmentDistance(point.x,point.y,left,bottom,left,top));
+      } else if(item.type==="text") distance=Math.hypot(point.x-(x1+5),point.y-(y1-7));
+      if(distance<bestDistance){bestDistance=distance;bestIndex=index;}
+    });
+    selectedDrawingIndex=bestIndex;
+    const del=document.getElementById("deleteDrawing");
+    if(del) del.disabled=selectedDrawingIndex<0;
+    drawingHint.textContent=bestIndex>=0?"Drawing selected. Press ✕ to delete it.":"No drawing selected. Click close to a drawing.";
+    renderDrawings();
+    return;
+  }
   if (!point) return;
   if (drawingTool === "horizontal" || drawingTool === "vertical") {
     drawings.push({type:drawingTool,a:point});
@@ -840,22 +889,23 @@ function renderDrawings() {
   };
   const xFor=time=>marketChart.timeScale().timeToCoordinate(time);
   const yFor=price=>candleSeries.priceToCoordinate(price);
-  const draw=(item,preview=false)=>{
+  const draw=(item,preview=false,index=-1)=>{
     const x1=xFor(item.a.time), y1=yFor(item.a.price);
     if (x1==null || y1==null) return;
     const x2=item.b ? xFor(item.b.time) : x1;
     const y2=item.b ? yFor(item.b.price) : y1;
-    const color=preview?"#e0a12b":"#2678df";
-    if(item.type==="horizontal") add("line",{x1:0,y1,x2:width,y2:y1,stroke:color,"stroke-width":1.7,"stroke-dasharray":"6 4"});
-    if(item.type==="vertical") add("line",{x1,y1:0,x2:x1,y2:height,stroke:color,"stroke-width":1.7,"stroke-dasharray":"6 4"});
-    if(item.type==="trendline") add("line",{x1,y1,x2,y2,stroke:color,"stroke-width":2});
-    if(item.type==="rectangle") add("rect",{x:Math.min(x1,x2),y:Math.min(y1,y2),width:Math.max(1,Math.abs(x2-x1)),height:Math.max(1,Math.abs(y2-y1)),fill:color,"fill-opacity":0.10,stroke:color,"stroke-width":1.7});
+    const selected=!preview && index===selectedDrawingIndex;
+    const color=preview?"#e0a12b":(selected?"#e0a12b":"#2678df");
+    if(item.type==="horizontal") add("line",{x1:0,y1,x2:width,y2:y1,stroke:color,"stroke-width":selected?3:1.7,"stroke-dasharray":"6 4"});
+    if(item.type==="vertical") add("line",{x1,y1:0,x2:x1,y2:height,stroke:color,"stroke-width":selected?3:1.7,"stroke-dasharray":"6 4"});
+    if(item.type==="trendline") add("line",{x1,y1,x2,y2,stroke:color,"stroke-width":selected?4:2});
+    if(item.type==="rectangle") add("rect",{x:Math.min(x1,x2),y:Math.min(y1,y2),width:Math.max(1,Math.abs(x2-x1)),height:Math.max(1,Math.abs(y2-y1)),fill:color,"fill-opacity":selected?0.22:0.10,stroke:color,"stroke-width":selected?3:1.7});
     if(item.type==="text") {
       const label=add("text",{x:x1+5,y:y1-7,fill:color,"font-size":13,"font-weight":"600","paint-order":"stroke","stroke":"#ffffff","stroke-width":3,"stroke-linejoin":"round"});
       label.textContent=item.text;
     }
   };
-  drawings.forEach(item=>draw(item));
+  drawings.forEach((item,index)=>draw(item,false,index));
   if(drawingStart && drawingPreview) draw({type:drawingTool,a:drawingStart,b:drawingPreview},true);
 }
 
