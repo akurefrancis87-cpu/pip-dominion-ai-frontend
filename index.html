@@ -153,6 +153,19 @@ h1 { font-size:25px; margin:0 0 6px; }
 #marketAnalysisResult strong { color:var(--text); }
 .analysis-line { padding:5px 0; border-bottom:1px solid var(--border); }
 #marketChart { width:100%; height:360px; min-height:300px; }
+
+.chart-workspace{display:flex;gap:8px;align-items:stretch;min-width:0}
+.drawing-toolbar{display:flex;flex-direction:column;gap:5px;width:42px;flex:0 0 42px}
+.drawing-toolbar button{height:36px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text);font-size:12px;padding:4px}
+.drawing-toolbar button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.drawing-toolbar button:disabled{opacity:.45;cursor:not-allowed}
+.chart-stage{position:relative;flex:1;min-width:0}
+#marketChart{width:100%;height:390px;min-height:320px}
+#drawingOverlay{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:4}
+#drawingOverlay.active{pointer-events:auto;cursor:crosshair;touch-action:none}
+.drawing-hint{font-size:11px;color:var(--muted);margin:7px 0 0}
+@media(max-width:650px){.chart-workspace{gap:5px}.drawing-toolbar{width:36px;flex-basis:36px}.drawing-toolbar button{height:33px;padding:2px;font-size:11px}#marketChart{height:340px}}
+
 .quote-values { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; text-align:right; font-size:12px; }
 .quote-values span { white-space:nowrap; }
 .quote-values .bid { color:#d64b55; font-weight:700; }
@@ -314,7 +327,23 @@ body.dark .quote-values .ask { color:#40c99a; }
             <span class="small" id="chartStatus">Loading historical candles…</span>
             <span class="small" id="liveStreamStatus">Live stream: waiting…</span>
           </div>
-          <div id="marketChart" role="img" aria-label="Live market candlestick chart"></div>
+          <div class="chart-workspace">
+            <div class="drawing-toolbar" id="drawingToolbar" aria-label="Chart drawing tools">
+              <button type="button" data-draw="cursor" class="active" title="Cursor / chart navigation">↖</button>
+              <button type="button" data-draw="trendline" title="Trend line">╱</button>
+              <button type="button" data-draw="horizontal" title="Horizontal price line">━</button>
+              <button type="button" data-draw="vertical" title="Vertical time line">┃</button>
+              <button type="button" data-draw="rectangle" title="Rectangle zone">▱</button>
+              <button type="button" data-draw="text" title="Add text note">T</button>
+              <button type="button" id="undoDrawing" title="Undo last drawing">↶</button>
+              <button type="button" id="clearDrawings" title="Clear all drawings">⌫</button>
+            </div>
+            <div class="chart-stage" id="chartStage">
+              <div id="marketChart" role="img" aria-label="Live market candlestick chart"></div>
+              <svg id="drawingOverlay" aria-label="Chart annotations"></svg>
+            </div>
+          </div>
+          <div class="drawing-hint" id="drawingHint">Select a drawing tool. Drawings stay visible while you change the chart view.</div>
           <div class="analysis-box" id="marketAnalysisResult" style="margin-top:14px">Choose a market, enter a symbol, select a timeframe, then press Analyse Market.</div>
         </div>
         <div class="card">
@@ -681,6 +710,137 @@ timeframeSelect.addEventListener("change", () => selectTimeframe(timeframeSelect
 function currentInstrument() {
   return {market:chartMarket.value, symbol:chartSymbol.value};
 }
+
+function applySymbolPriceFormat() {
+  if (!candleSeries) return;
+  const symbol = chartSymbol.value || "EURUSD";
+  const digits = priceDigits(symbol);
+  candleSeries.applyOptions({
+    priceFormat:{type:"price",precision:digits,minMove:Math.pow(10,-digits)}
+  });
+  candleSeries.priceScale().applyOptions({
+    autoScale:true,visible:true,scaleMargins:{top:0.08,bottom:0.08}
+  });
+}
+
+let drawingTool = "cursor";
+let drawings = [];
+let drawingStart = null;
+let drawingPreview = null;
+let drawingOverlay = null;
+let drawingHint = null;
+function initializeDrawingTools() {
+  drawingOverlay = document.getElementById("drawingOverlay");
+  drawingHint = document.getElementById("drawingHint");
+  const toolbar = document.getElementById("drawingToolbar");
+  if (!drawingOverlay || !toolbar) return;
+  toolbar.querySelectorAll("[data-draw]").forEach(button => {
+    button.addEventListener("click", () => {
+      drawingTool = button.dataset.draw;
+      drawingStart = null;
+      drawingPreview = null;
+      toolbar.querySelectorAll("[data-draw]").forEach(item => item.classList.toggle("active",item === button));
+      drawingOverlay.classList.toggle("active",drawingTool !== "cursor");
+      const hints = {
+        cursor:"Cursor selected: drag and zoom the chart normally.",
+        trendline:"Trend line: click the first point, then click the second point.",
+        horizontal:"Horizontal line: click the price level.",
+        vertical:"Vertical line: click the time position.",
+        rectangle:"Rectangle: click one corner, then the opposite corner.",
+        text:"Text note: click the chart, then enter your note."
+      };
+      drawingHint.textContent = hints[drawingTool] || "";
+    });
+  });
+  document.getElementById("undoDrawing").addEventListener("click",() => {
+    drawings.pop(); renderDrawings();
+  });
+  document.getElementById("clearDrawings").addEventListener("click",() => {
+    drawings=[]; drawingStart=null; drawingPreview=null; renderDrawings();
+  });
+  drawingOverlay.addEventListener("click",handleDrawingClick);
+  drawingOverlay.addEventListener("mousemove",handleDrawingMove);
+  drawingOverlay.addEventListener("mouseleave",() => { drawingPreview=null; renderDrawings(); });
+  renderDrawings();
+}
+function pointFromPointer(event) {
+  const rect = drawingOverlay.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+  if (!marketChart || !candleSeries) return null;
+  const time = marketChart.timeScale().coordinateToTime(x);
+  const price = candleSeries.coordinateToPrice(y);
+  if (time == null || !Number.isFinite(Number(price))) return null;
+  const timestamp = typeof time === "number" ? time : Math.floor(Date.UTC(time.year,time.month-1,time.day)/1000);
+  return {time:timestamp,price:Number(price)};
+}
+function handleDrawingClick(event) {
+  if (drawingTool === "cursor") return;
+  const point = pointFromPointer(event);
+  if (!point) return;
+  if (drawingTool === "horizontal" || drawingTool === "vertical") {
+    drawings.push({type:drawingTool,a:point});
+    renderDrawings();
+    return;
+  }
+  if (drawingTool === "text") {
+    const note = window.prompt("Enter chart annotation:");
+    if (note && note.trim()) drawings.push({type:"text",a:point,text:note.trim().slice(0,100)});
+    renderDrawings();
+    return;
+  }
+  if (!drawingStart) {
+    drawingStart = point;
+    drawingHint.textContent = "Now click the second point to finish the " + drawingTool + ".";
+  } else {
+    drawings.push({type:drawingTool,a:drawingStart,b:point});
+    drawingStart=null;
+    drawingPreview=null;
+    drawingHint.textContent = "Drawing added. Choose another tool or return to the cursor.";
+    renderDrawings();
+  }
+}
+function handleDrawingMove(event) {
+  if (!drawingStart || (drawingTool !== "trendline" && drawingTool !== "rectangle")) return;
+  drawingPreview=pointFromPointer(event);
+  renderDrawings();
+}
+function renderDrawings() {
+  if (!drawingOverlay || !marketChart || !candleSeries) return;
+  const stage = document.getElementById("chartStage");
+  const width=stage.clientWidth, height=stage.clientHeight;
+  drawingOverlay.setAttribute("viewBox","0 0 "+width+" "+height);
+  drawingOverlay.setAttribute("width",width);
+  drawingOverlay.setAttribute("height",height);
+  drawingOverlay.innerHTML="";
+  const ns="http://www.w3.org/2000/svg";
+  const add=(tag,attrs) => {
+    const el=document.createElementNS(ns,tag);
+    Object.entries(attrs).forEach(([key,value])=>el.setAttribute(key,String(value)));
+    drawingOverlay.appendChild(el);
+    return el;
+  };
+  const xFor=time=>marketChart.timeScale().timeToCoordinate(time);
+  const yFor=price=>candleSeries.priceToCoordinate(price);
+  const draw=(item,preview=false)=>{
+    const x1=xFor(item.a.time), y1=yFor(item.a.price);
+    if (x1==null || y1==null) return;
+    const x2=item.b ? xFor(item.b.time) : x1;
+    const y2=item.b ? yFor(item.b.price) : y1;
+    const color=preview?"#e0a12b":"#2678df";
+    if(item.type==="horizontal") add("line",{x1:0,y1,x2:width,y2:y1,stroke:color,"stroke-width":1.7,"stroke-dasharray":"6 4"});
+    if(item.type==="vertical") add("line",{x1,y1:0,x2:x1,y2:height,stroke:color,"stroke-width":1.7,"stroke-dasharray":"6 4"});
+    if(item.type==="trendline") add("line",{x1,y1,x2,y2,stroke:color,"stroke-width":2});
+    if(item.type==="rectangle") add("rect",{x:Math.min(x1,x2),y:Math.min(y1,y2),width:Math.max(1,Math.abs(x2-x1)),height:Math.max(1,Math.abs(y2-y1)),fill:color,"fill-opacity":0.10,stroke:color,"stroke-width":1.7});
+    if(item.type==="text") {
+      const label=add("text",{x:x1+5,y:y1-7,fill:color,"font-size":13,"font-weight":"600","paint-order":"stroke","stroke":"#ffffff","stroke-width":3,"stroke-linejoin":"round"});
+      label.textContent=item.text;
+    }
+  };
+  drawings.forEach(item=>draw(item));
+  if(drawingStart && drawingPreview) draw({type:drawingTool,a:drawingStart,b:drawingPreview},true);
+}
+
 function setupMarketChart() {
   const container = document.getElementById("marketChart");
   if (!container || !window.LightweightCharts) {
@@ -700,6 +860,9 @@ function setupMarketChart() {
     upColor:"#15966b",downColor:"#d64b55",borderUpColor:"#15966b",borderDownColor:"#d64b55",
     wickUpColor:"#15966b",wickDownColor:"#d64b55"
   });
+  applySymbolPriceFormat();
+  initializeDrawingTools();
+  marketChart.timeScale().subscribeVisibleLogicalRangeChange(() => renderDrawings());
   const observer = new ResizeObserver(entries => {
     if (marketChart && entries[0]) marketChart.applyOptions({width:entries[0].contentRect.width});
   });
@@ -711,6 +874,7 @@ async function loadMarketCandles() {
   if (!candleSeries) return;
   const requestId = ++chartRequestId;
   const instrument = currentInstrument();
+  applySymbolPriceFormat();
   const sameSelection = lastChartInstrument && lastChartInstrument.market === instrument.market &&
     lastChartInstrument.symbol === instrument.symbol && lastChartInterval === selectedInterval;
   if (!sameSelection) {
