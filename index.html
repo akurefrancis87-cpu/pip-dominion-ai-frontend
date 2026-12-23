@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pip Dominion AI | Trading Intelligence</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
   --bg:#f4f7fb;
@@ -132,6 +133,19 @@ h1 { font-size:25px; margin:0 0 6px; }
   color:var(--muted);
 }
 .chart-placeholder strong { color:var(--text); margin-bottom:8px; }
+.chart-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
+.chart-toolbar label { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
+.chart-toolbar select { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:8px; }
+.timeframe-buttons { display:flex; gap:5px; }
+.timeframe-buttons button { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:7px; padding:7px 10px; }
+.timeframe-buttons button.selected { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+#marketChart { width:100%; height:360px; min-height:300px; }
+.quote-values { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; text-align:right; font-size:12px; }
+.quote-values span { white-space:nowrap; }
+.quote-values .bid { color:#d64b55; font-weight:700; }
+.quote-values .ask { color:#15966b; font-weight:700; }
+body.dark .quote-values .bid { color:#ff747d; }
+body.dark .quote-values .ask { color:#40c99a; }
 .watch-row {
   display:flex;
   justify-content:space-between;
@@ -261,11 +275,24 @@ h1 { font-size:25px; margin:0 0 6px; }
             <h2>Market Chart</h2>
             <span class="small">Chart connection pending</span>
           </div>
-          <div class="chart-placeholder">
-            <strong>Live candlestick chart will appear here</strong>
-            Connect the market-data service to display real prices and candles.
-            <p class="small">No simulated prices are being presented as live data.</p>
+          <div class="chart-toolbar">
+            <label>Instrument
+              <select id="chartSymbol">
+                <option value="commodities|XAUUSD">XAUUSD</option>
+                <option value="crypto|BTCUSD">BTCUSD</option>
+                <option value="forex|EURUSD">EURUSD</option>
+                <option value="forex|GBPUSD">GBPUSD</option>
+                <option value="forex|USDJPY">USDJPY</option>
+              </select>
+            </label>
+            <div class="timeframe-buttons" id="chartTimeframes">
+              <button type="button" data-interval="1m">1m</button>
+              <button type="button" data-interval="5m" class="selected">5m</button>
+              <button type="button" data-interval="15m">15m</button>
+            </div>
+            <span class="small" id="chartStatus">Loading real market candles…</span>
           </div>
+          <div id="marketChart" role="img" aria-label="Live market candlestick chart"></div>
         </div>
         <div class="card">
           <div class="card-heading">
@@ -275,8 +302,8 @@ h1 { font-size:25px; margin:0 0 6px; }
           <div class="watch-row" data-symbol="XAUUSD" data-market="commodities"><div class="pair">XAUUSD<small>Gold / US Dollar</small></div><div class="price">Waiting for price</div></div>
           <div class="watch-row" data-symbol="BTCUSD" data-market="crypto"><div class="pair">BTCUSD<small>Bitcoin / US Dollar</small></div><div class="price">Waiting for price</div></div>
           <div class="watch-row" data-symbol="EURUSD" data-market="forex"><div class="pair">EURUSD<small>Euro / US Dollar</small></div><div class="price">Waiting for price</div></div>
-          <div class="watch-row"><div class="pair">GBPUSD<small>Pound / US Dollar</small></div><div class="price">Waiting for price</div></div>
-          <div class="watch-row"><div class="pair">USDJPY<small>US Dollar / Japanese Yen</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row" data-symbol="GBPUSD" data-market="forex"><div class="pair">GBPUSD<small>Pound / US Dollar</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row" data-symbol="USDJPY" data-market="forex"><div class="pair">USDJPY<small>US Dollar / Japanese Yen</small></div><div class="price">Waiting for price</div></div>
         </div>
       </div>
 
@@ -310,8 +337,8 @@ h1 { font-size:25px; margin:0 0 6px; }
         <div class="watch-row" data-symbol="XAUUSD" data-market="commodities"><div class="pair">XAUUSD<small>Gold / US Dollar</small></div><div class="price">Waiting for price</div></div>
         <div class="watch-row" data-symbol="BTCUSD" data-market="crypto"><div class="pair">BTCUSD<small>Bitcoin / US Dollar</small></div><div class="price">Waiting for price</div></div>
         <div class="watch-row" data-symbol="EURUSD" data-market="forex"><div class="pair">EURUSD<small>Euro / US Dollar</small></div><div class="price">Waiting for price</div></div>
-        <div class="watch-row"><div class="pair">GBPUSD<small>Pound / US Dollar</small></div><div class="price">Waiting for price</div></div>
-        <div class="watch-row"><div class="pair">USDJPY<small>US Dollar / Japanese Yen</small></div><div class="price">Waiting for price</div></div>
+        <div class="watch-row" data-symbol="GBPUSD" data-market="forex"><div class="pair">GBPUSD<small>Pound / US Dollar</small></div><div class="price">Waiting for price</div></div>
+        <div class="watch-row" data-symbol="USDJPY" data-market="forex"><div class="pair">USDJPY<small>US Dollar / Japanese Yen</small></div><div class="price">Waiting for price</div></div>
       </div>
     </section>
 
@@ -424,81 +451,58 @@ const marketDataStatus = document.getElementById("marketDataStatus");
 const marketDataNote = document.getElementById("marketDataNote");
 const marketPageStatus = document.getElementById("marketPageStatus");
 
+function priceDigits(symbol) {
+  if (symbol === "EURUSD" || symbol === "GBPUSD") return 5;
+  if (symbol === "USDJPY") return 3;
+  if (symbol === "XAUUSD" || symbol === "BTCUSD") return 2;
+  return 5;
+}
 function formatPrice(value, symbol) {
-  const digits = symbol === "EURUSD" ? 5 : symbol === "XAUUSD" ? 2 : 2;
   return Number(value).toLocaleString(undefined, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits
+    minimumFractionDigits: priceDigits(symbol),
+    maximumFractionDigits: priceDigits(symbol)
   });
 }
-
 function displayQuote(row, quote) {
   const symbol = row.dataset.symbol;
   const price = row.querySelector(".price");
   const timestamp = Number(quote.timestamp);
-  const difference = Date.now() - timestamp;
-  const timestampOkay = Number.isFinite(timestamp) &&
-    Math.abs(difference) <= 5 * 60 * 1000;
-
-  price.textContent =
-    "Bid " + formatPrice(quote.bid, symbol) +
-    " · Ask " + formatPrice(quote.ask, symbol);
-
-  price.title = timestampOkay
-    ? "Provider timestamp: " + new Date(timestamp).toLocaleString()
-    : "Quote returned, but provider timestamp needs verification: " +
-      (Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString() : "missing");
-
-  row.dataset.quoteFreshness = timestampOkay ? "checked" : "verify";
-  return timestampOkay;
+  const fresh = Number.isFinite(timestamp) && Math.abs(Date.now() - timestamp) <= 5 * 60 * 1000;
+  price.innerHTML = '<div class="quote-values"><span class="bid">Bid ' +
+    formatPrice(quote.bid, symbol) + '</span><span class="ask">Ask ' +
+    formatPrice(quote.ask, symbol) + '</span></div>';
+  price.title = fresh ? "SiftingIO quote time: " + new Date(timestamp).toLocaleString() :
+    "Quote received; timestamp is stale or needs verification.";
+  row.dataset.quoteFreshness = fresh ? "checked" : "verify";
+  return fresh;
 }
-
 async function refreshMarketQuotes() {
   let successful = 0;
-  let timestampVerified = 0;
-
+  let freshCount = 0;
   for (const row of quoteRows) {
     const symbol = row.dataset.symbol;
     const market = row.dataset.market;
     const price = row.querySelector(".price");
-
     try {
-      const response = await fetch(
-        API_BASE_URL + "/api/market/quote/" + market + "/" + symbol,
-        { cache: "no-store" }
-      );
-
+      const response = await fetch(API_BASE_URL + "/api/market/quote/" + market + "/" + symbol, {cache:"no-store"});
       if (!response.ok) throw new Error("Quote request failed: " + response.status);
-
       const quote = await response.json();
-
-      if (quote.status !== "connected" ||
-          !Number.isFinite(Number(quote.bid)) ||
-          !Number.isFinite(Number(quote.ask))) {
+      if (quote.status !== "connected" || !Number.isFinite(Number(quote.bid)) || !Number.isFinite(Number(quote.ask))) {
         throw new Error("Provider returned an invalid quote");
       }
-
       successful++;
-      if (displayQuote(row, quote)) timestampVerified++;
+      if (displayQuote(row, quote)) freshCount++;
     } catch (error) {
       price.textContent = "Quote unavailable";
       row.dataset.quoteFreshness = "unavailable";
       console.error("Market quote error for " + symbol, error);
     }
   }
-
   if (successful === quoteRows.length && successful > 0) {
-    if (timestampVerified === successful) {
-      connectionStatus.textContent = "Backend: Connected · SiftingIO";
-      marketDataStatus.textContent = "Connected";
-      marketDataNote.textContent = "SiftingIO quotes received and timestamps checked";
-      if (marketPageStatus) marketPageStatus.textContent = "SiftingIO connected · timestamps checked";
-    } else {
-      connectionStatus.textContent = "Provider connected · check quote timestamps";
-      marketDataStatus.textContent = "Check time";
-      marketDataNote.textContent = "Quotes received; provider timestamps need verification";
-      if (marketPageStatus) marketPageStatus.textContent = "Quotes received · timestamp verification needed";
-    }
+    connectionStatus.textContent = freshCount === successful ? "Backend: Connected · SiftingIO" : "Provider connected · check quote timestamps";
+    marketDataStatus.textContent = freshCount === successful ? "Connected" : "Check time";
+    marketDataNote.textContent = successful + " live quote feeds received";
+    if (marketPageStatus) marketPageStatus.textContent = "SiftingIO · " + successful + " instruments responding";
   } else if (successful > 0) {
     connectionStatus.textContent = "Partially connected · SiftingIO";
     marketDataStatus.textContent = "Partial";
@@ -512,8 +516,73 @@ async function refreshMarketQuotes() {
   }
 }
 
+let marketChart = null;
+let candleSeries = null;
+let selectedInterval = "5m";
+const chartSymbol = document.getElementById("chartSymbol");
+const chartStatus = document.getElementById("chartStatus");
+function setupMarketChart() {
+  const container = document.getElementById("marketChart");
+  if (!container || !window.LightweightCharts) {
+    if (chartStatus) chartStatus.textContent = "Chart library could not load. Refresh the page.";
+    return;
+  }
+  marketChart = LightweightCharts.createChart(container, {
+    width: container.clientWidth,
+    height: 360,
+    layout: { background: { color: getComputedStyle(document.body).getPropertyValue("--panel").trim() || "#ffffff" }, textColor: getComputedStyle(document.body).getPropertyValue("--text").trim() || "#17243a" },
+    grid: { vertLines: { color: "#e5eaf1" }, horzLines: { color: "#e5eaf1" } },
+    rightPriceScale: { borderColor: "#9aaac0" },
+    timeScale: { borderColor: "#9aaac0", timeVisible: true, secondsVisible: false },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+  });
+  candleSeries = marketChart.addCandlestickSeries({
+    upColor: "#15966b", downColor: "#d64b55",
+    borderUpColor: "#15966b", borderDownColor: "#d64b55",
+    wickUpColor: "#15966b", wickDownColor: "#d64b55"
+  });
+  const observer = new ResizeObserver(entries => {
+    if (marketChart && entries[0]) marketChart.applyOptions({width: entries[0].contentRect.width});
+  });
+  observer.observe(container);
+  loadMarketCandles();
+}
+async function loadMarketCandles() {
+  if (!candleSeries || !chartSymbol) return;
+  const parts = chartSymbol.value.split("|");
+  const market = parts[0];
+  const symbol = parts[1];
+  chartStatus.textContent = "Loading " + symbol + " " + selectedInterval + " candles…";
+  try {
+    const response = await fetch(API_BASE_URL + "/api/market/bars/" + market + "/" + symbol +
+      "?interval=" + selectedInterval + "&limit=300", {cache:"no-store"});
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.detail || "Chart request failed: " + response.status);
+    }
+    const result = await response.json();
+    if (!Array.isArray(result.candles) || result.candles.length === 0) throw new Error("No historical candles returned for this instrument.");
+    candleSeries.setData(result.candles);
+    marketChart.timeScale().fitContent();
+    chartStatus.textContent = symbol + " · " + selectedInterval + " · " + result.candles.length + " real candles · SiftingIO";
+  } catch (error) {
+    chartStatus.textContent = error.message;
+    console.error("Market chart error", error);
+  }
+}
+document.querySelectorAll("#chartTimeframes button").forEach(button => {
+  button.addEventListener("click", () => {
+    selectedInterval = button.dataset.interval;
+    document.querySelectorAll("#chartTimeframes button").forEach(item => item.classList.toggle("selected", item === button));
+    loadMarketCandles();
+  });
+});
+if (chartSymbol) chartSymbol.addEventListener("change", loadMarketCandles);
 refreshMarketQuotes();
 setInterval(refreshMarketQuotes, 10000);
+setupMarketChart();
+setInterval(loadMarketCandles, 60000);
 </script>
 </body>
+</html></body>
 </html>
