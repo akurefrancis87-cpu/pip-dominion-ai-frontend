@@ -725,10 +725,27 @@ function applySymbolPriceFormat() {
 
 let drawingTool = "cursor";
 let drawings = [];
+let drawingsForInstrument = "";
 let drawingStart = null;
 let drawingPreview = null;
 let drawingOverlay = null;
 let drawingHint = null;
+function drawingStorageKey() { return "pipChartDrawings:" + drawingsForInstrument; }
+function saveDrawings() {
+  if (!drawingsForInstrument) return;
+  try { localStorage.setItem(drawingStorageKey(),JSON.stringify(drawings)); } catch(error) {}
+}
+function loadDrawingsForInstrument(instrument) {
+  const key=instrument.market + ":" + instrument.symbol;
+  if (key===drawingsForInstrument) return;
+  drawingsForInstrument=key;
+  try {
+    const saved=JSON.parse(localStorage.getItem(drawingStorageKey()) || "[]");
+    drawings=Array.isArray(saved) ? saved.filter(item=>item && item.type && item.a && Number.isFinite(Number(item.a.time)) && Number.isFinite(Number(item.a.price))) : [];
+  } catch(error) { drawings=[]; }
+  drawingStart=null; drawingPreview=null;
+  renderDrawings();
+}
 function initializeDrawingTools() {
   drawingOverlay = document.getElementById("drawingOverlay");
   drawingHint = document.getElementById("drawingHint");
@@ -753,10 +770,10 @@ function initializeDrawingTools() {
     });
   });
   document.getElementById("undoDrawing").addEventListener("click",() => {
-    drawings.pop(); renderDrawings();
+    drawings.pop(); saveDrawings(); renderDrawings();
   });
   document.getElementById("clearDrawings").addEventListener("click",() => {
-    drawings=[]; drawingStart=null; drawingPreview=null; renderDrawings();
+    drawings=[]; drawingStart=null; drawingPreview=null; saveDrawings(); renderDrawings();
   });
   drawingOverlay.addEventListener("click",handleDrawingClick);
   drawingOverlay.addEventListener("mousemove",handleDrawingMove);
@@ -780,12 +797,12 @@ function handleDrawingClick(event) {
   if (!point) return;
   if (drawingTool === "horizontal" || drawingTool === "vertical") {
     drawings.push({type:drawingTool,a:point});
-    renderDrawings();
+    saveDrawings(); renderDrawings();
     return;
   }
   if (drawingTool === "text") {
     const note = window.prompt("Enter chart annotation:");
-    if (note && note.trim()) drawings.push({type:"text",a:point,text:note.trim().slice(0,100)});
+    if (note && note.trim()) { drawings.push({type:"text",a:point,text:note.trim().slice(0,100)}); saveDrawings(); }
     renderDrawings();
     return;
   }
@@ -794,6 +811,7 @@ function handleDrawingClick(event) {
     drawingHint.textContent = "Now click the second point to finish the " + drawingTool + ".";
   } else {
     drawings.push({type:drawingTool,a:drawingStart,b:point});
+    saveDrawings();
     drawingStart=null;
     drawingPreview=null;
     drawingHint.textContent = "Drawing added. Choose another tool or return to the cursor.";
@@ -874,6 +892,7 @@ async function loadMarketCandles() {
   if (!candleSeries) return;
   const requestId = ++chartRequestId;
   const instrument = currentInstrument();
+  loadDrawingsForInstrument(instrument);
   applySymbolPriceFormat();
   const sameSelection = lastChartInstrument && lastChartInstrument.market === instrument.market &&
     lastChartInstrument.symbol === instrument.symbol && lastChartInterval === selectedInterval;
