@@ -516,7 +516,7 @@ function renderPairOptions(preferredSymbol) {
   chartSymbol.value = available ? preferredSymbol : (pairs[0] ? pairs[0][0] : "");
 }
 function renderWatchlists() {
-  const pairs = MARKET_SYMBOLS[chartMarket.value] || [];
+  const pairs = (MARKET_SYMBOLS[chartMarket.value] || []).slice(0, 7);
   const markup = pairs.map(([symbol,label]) =>
     '<div class="watch-row" data-symbol="' + symbol + '" data-market="' + chartMarket.value + '">' +
       '<div class="pair">' + symbol + '<small>' + label + '</small></div>' +
@@ -545,31 +545,41 @@ function updateQuoteRows(market, symbol, quote) {
     .forEach(node => { node.innerHTML = html; });
 }
 let quoteRefreshInFlight = false;
-let watchlistQuoteIndex = 0;
 let watchlistQuoteInFlight = false;
-async function refreshWatchlistQuotes() {
-  if (watchlistQuoteInFlight) return;
-  const pairs = MARKET_SYMBOLS[chartMarket.value] || [];
-  if (pairs.length < 2) return;
-  const selected = currentInstrument().symbol;
-  const candidates = pairs.filter(([symbol]) => symbol !== selected);
-  if (!candidates.length) return;
-  const [symbol] = candidates[watchlistQuoteIndex % candidates.length];
-  watchlistQuoteIndex = (watchlistQuoteIndex + 1) % candidates.length;
-  watchlistQuoteInFlight = true;
+async function fetchQuoteWithTimeout(market, symbol) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9000);
   try {
     const response = await fetch(API_BASE_URL + "/api/market/quote/" +
-      encodeURIComponent(chartMarket.value) + "/" + encodeURIComponent(symbol), {cache:"no-store"});
+      encodeURIComponent(market) + "/" + encodeURIComponent(symbol),
+      {cache:"no-store", signal:controller.signal});
     const quote = await response.json();
-    if (response.ok && quote.status === "connected" &&
-        Number.isFinite(Number(quote.bid)) && Number.isFinite(Number(quote.ask))) {
-      updateQuoteRows(chartMarket.value, symbol, quote);
+    if (!response.ok || quote.status !== "connected" ||
+        !Number.isFinite(Number(quote.bid)) || !Number.isFinite(Number(quote.ask))) {
+      throw new Error(quote.detail || "Quote unavailable for " + symbol);
     }
-  } catch (error) {
-    console.warn("Watchlist quote unavailable for " + symbol, error);
+    return quote;
   } finally {
-    watchlistQuoteInFlight = false;
+    clearTimeout(timeout);
   }
+}
+async function refreshWatchlistQuotes() {
+  if (watchlistQuoteInFlight) return;
+  const market = chartMarket.value;
+  const pairs = (MARKET_SYMBOLS[market] || []).slice(0, 7);
+  if (!pairs.length) return;
+  watchlistQuoteInFlight = true;
+  await Promise.allSettled(pairs.map(async ([symbol]) => {
+    try {
+      const quote = await fetchQuoteWithTimeout(market, symbol);
+      if (chartMarket.value === market) updateQuoteRows(market, symbol, quote);
+    } catch (error) {
+      const row = document.querySelector('.watch-row[data-market="' + market + '"][data-symbol="' + symbol + '] .price');
+      if (row && row.textContent.includes("Waiting")) row.textContent = "Quote unavailable";
+      console.warn("Watchlist quote unavailable for " + symbol, error);
+    }
+  }));
+  watchlistQuoteInFlight = false;
 }
 async function refreshMarketQuotes() {
   if (quoteRefreshInFlight) return;
@@ -577,14 +587,7 @@ async function refreshMarketQuotes() {
   if (!instrument.symbol || !instrument.market) return;
   quoteRefreshInFlight = true;
   try {
-    const response = await fetch(API_BASE_URL + "/api/market/quote/" +
-      encodeURIComponent(instrument.market) + "/" + encodeURIComponent(instrument.symbol),
-      {cache:"no-store"});
-    const quote = await response.json();
-    if (!response.ok || quote.status !== "connected" ||
-        !Number.isFinite(Number(quote.bid)) || !Number.isFinite(Number(quote.ask))) {
-      throw new Error(quote.detail || "Quote unavailable");
-    }
+    const quote = await fetchQuoteWithTimeout(instrument.market, instrument.symbol);
     if (currentInstrument().market !== instrument.market ||
         currentInstrument().symbol !== instrument.symbol) return;
     updateQuoteRows(instrument.market, instrument.symbol, quote);
@@ -618,6 +621,7 @@ let liveSocket = null;
 let reconnectTimer = null;
 let reconnectDelay = 1500;
 let chartRequestId = 0;
+let chartDataReady = false;
 let lastChartInstrument = null;
 let lastChartInterval = null;
 
@@ -650,6 +654,8 @@ function renderFavoriteTimeframes() {
   favoriteTimeframeButton.textContent = favoriteTimeframes.includes(selectedInterval) ? "★ Remove favourite" : "☆ Add favourite";
 }
 function selectTimeframe(interval) {
+  chartDataReady = false;
+  currentCandle = null;
   selectedInterval = interval;
   timeframeSelect.value = interval;
   renderFavoriteTimeframes();
@@ -685,7 +691,7 @@ function setupMarketChart() {
     layout: {background:{color:getComputedStyle(document.body).getPropertyValue("--panel").trim() || "#ffffff"},textColor:getComputedStyle(document.body).getPropertyValue("--text").trim() || "#17243a"},
     grid: {vertLines:{color:"#e5eaf1"},horzLines:{color:"#e5eaf1"}},
     rightPriceScale:{borderColor:"#9aaac0"},
-    timeScale:{borderColor:"#9aaac0",timeVisible:true,secondsVisible:false,barSpacing:8,minBarSpacing:3,rightOffset:5},
+    timeScale:{borderColor:"#9aaac0",timeVisible:true,secondsVisible:false,barSpacing:4,minBarSpacing:1,rightOffset:2},
     crosshair:{mode:LightweightCharts.CrosshairMode.Normal}
   });
   candleSeries = marketChart.addCandlestickSeries({
@@ -703,6 +709,13 @@ async function loadMarketCandles() {
   if (!candleSeries) return;
   const requestId = ++chartRequestId;
   const instrument = currentInstrument();
+  const sameSelection = lastChartInstrument && lastChartInstrument.market === instrument.market &&
+    lastChartInstrument.symbol === instrument.symbol && lastChartInterval === selectedInterval;
+  if (!sameSelection) {
+    chartDataReady = false;
+    currentCandle = null;
+    candleSeries.setData([]);
+  }
   chartStatus.textContent = "Loading " + instrument.symbol + " " + selectedInterval + " historical candles…";
   try {
     const response = await fetch(API_BASE_URL + "/api/market/bars/" + instrument.market + "/" + instrument.symbol +
@@ -711,11 +724,17 @@ async function loadMarketCandles() {
     if (requestId !== chartRequestId) return;
     if (!response.ok) throw new Error(result.detail || "Historical candle request failed: " + response.status);
     if (!Array.isArray(result.candles) || result.candles.length === 0) throw new Error("No historical candles returned for " + instrument.symbol + ".");
-    const historical = result.candles.slice();
-    const sameInstrument = lastChartInstrument &&
-      lastChartInstrument.market === instrument.market &&
-      lastChartInstrument.symbol === instrument.symbol &&
-      lastChartInterval === selectedInterval;
+    const uniqueCandles = new Map();
+    result.candles.forEach(candle => {
+      const time = Number(candle.time);
+      const values = [candle.open,candle.high,candle.low,candle.close].map(Number);
+      if (Number.isFinite(time) && values.every(Number.isFinite)) {
+        uniqueCandles.set(time, {time,open:values[0],high:values[1],low:values[2],close:values[3]});
+      }
+    });
+    const historical = Array.from(uniqueCandles.values()).sort((a,b) => a.time-b.time);
+    if (!historical.length) throw new Error("No valid candles returned for " + instrument.symbol + ".");
+    const sameInstrument = sameSelection;
     if (sameInstrument && currentCandle) {
       const lastHistorical = historical[historical.length - 1];
       if (lastHistorical && currentCandle.time >= lastHistorical.time) {
@@ -727,6 +746,7 @@ async function loadMarketCandles() {
     currentCandle = {...historical[historical.length - 1]};
     lastChartInstrument = {...instrument};
     lastChartInterval = selectedInterval;
+    chartDataReady = true;
     if (!sameInstrument) marketChart.timeScale().fitContent();
     chartStatus.textContent = instrument.symbol + " · " + selectedInterval + " · Historical data loaded; live quote refresh active";
   } catch (error) {
@@ -740,7 +760,7 @@ function applyLiveTick(frame) {
   const price = Number.isFinite(last) && last > 0 ? last :
     (Number.isFinite(bid) && Number.isFinite(ask) ? (bid + ask) / 2 : NaN);
   if (Number.isFinite(bid) && Number.isFinite(ask)) showSelectedQuote(bid, ask, frame.t);
-  if (!Number.isFinite(price) || !candleSeries) return;
+  if (!Number.isFinite(price) || !candleSeries || !chartDataReady) return;
   const seconds = TIMEFRAME_SECONDS[selectedInterval] || 60;
   const timestamp = Math.floor(Number(frame.t || Date.now()) / 1000);
   const bucket = Math.floor(timestamp / seconds) * seconds;
@@ -798,6 +818,9 @@ function connectLiveStream() {
 }
 
 chartMarket.addEventListener("change", () => {
+  chartDataReady = false;
+  currentCandle = null;
+  watchlistQuoteInFlight = false;
   renderPairOptions();
   renderWatchlists();
   loadMarketCandles();
@@ -805,6 +828,8 @@ chartMarket.addEventListener("change", () => {
   refreshMarketQuotes();
 });
 chartSymbol.addEventListener("change", () => {
+  chartDataReady = false;
+  currentCandle = null;
   loadMarketCandles();
   connectLiveStream();
   refreshMarketQuotes();
@@ -841,7 +866,8 @@ renderWatchlists();
 renderFavoriteTimeframes();
 refreshMarketQuotes();
 setInterval(refreshMarketQuotes, 5000);
-setInterval(refreshWatchlistQuotes, 5000);
+refreshWatchlistQuotes();
+setInterval(refreshWatchlistQuotes, 15000);
 setupMarketChart();
 setInterval(loadMarketCandles, 60000);
 </script>
