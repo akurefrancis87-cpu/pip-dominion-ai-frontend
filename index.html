@@ -250,8 +250,8 @@ h1 { font-size:25px; margin:0 0 6px; }
         </div>
         <div class="card">
           <div class="card-label">Market Data</div>
-          <div class="card-value">Offline</div>
-          <div class="card-note">Live provider connection pending</div>
+          <div class="card-value" id="marketDataStatus">Connecting…</div>
+          <div class="card-note" id="marketDataNote">Checking SiftingIO quotes</div>
         </div>
       </div>
 
@@ -272,9 +272,9 @@ h1 { font-size:25px; margin:0 0 6px; }
             <h2>Market Watchlist</h2>
             <span class="small">Selected instruments</span>
           </div>
-          <div class="watch-row"><div class="pair">XAUUSD<small>Gold / US Dollar</small></div><div class="price">Waiting for price</div></div>
-          <div class="watch-row"><div class="pair">BTCUSD<small>Bitcoin / US Dollar</small></div><div class="price">Waiting for price</div></div>
-          <div class="watch-row"><div class="pair">EURUSD<small>Euro / US Dollar</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row" data-symbol="XAUUSD" data-market="commodities"><div class="pair">XAUUSD<small>Gold / US Dollar</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row" data-symbol="BTCUSD" data-market="crypto"><div class="pair">BTCUSD<small>Bitcoin / US Dollar</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row" data-symbol="EURUSD" data-market="forex"><div class="pair">EURUSD<small>Euro / US Dollar</small></div><div class="price">Waiting for price</div></div>
           <div class="watch-row"><div class="pair">GBPUSD<small>Pound / US Dollar</small></div><div class="price">Waiting for price</div></div>
           <div class="watch-row"><div class="pair">USDJPY<small>US Dollar / Japanese Yen</small></div><div class="price">Waiting for price</div></div>
         </div>
@@ -306,10 +306,10 @@ h1 { font-size:25px; margin:0 0 6px; }
 
     <section class="page" id="markets">
       <div class="card">
-        <div class="card-heading"><h2>Market Watchlist</h2><span class="small">Live data connection pending</span></div>
-        <div class="watch-row"><div class="pair">XAUUSD<small>Gold / US Dollar</small></div><div class="price">Waiting for price</div></div>
-        <div class="watch-row"><div class="pair">BTCUSD<small>Bitcoin / US Dollar</small></div><div class="price">Waiting for price</div></div>
-        <div class="watch-row"><div class="pair">EURUSD<small>Euro / US Dollar</small></div><div class="price">Waiting for price</div></div>
+        <div class="card-heading"><h2>Market Watchlist</h2><span class="small" id="marketPageStatus">Connecting to SiftingIO…</span></div>
+        <div class="watch-row" data-symbol="XAUUSD" data-market="commodities"><div class="pair">XAUUSD<small>Gold / US Dollar</small></div><div class="price">Waiting for price</div></div>
+        <div class="watch-row" data-symbol="BTCUSD" data-market="crypto"><div class="pair">BTCUSD<small>Bitcoin / US Dollar</small></div><div class="price">Waiting for price</div></div>
+        <div class="watch-row" data-symbol="EURUSD" data-market="forex"><div class="pair">EURUSD<small>Euro / US Dollar</small></div><div class="price">Waiting for price</div></div>
         <div class="watch-row"><div class="pair">GBPUSD<small>Pound / US Dollar</small></div><div class="price">Waiting for price</div></div>
         <div class="watch-row"><div class="pair">USDJPY<small>US Dollar / Japanese Yen</small></div><div class="price">Waiting for price</div></div>
       </div>
@@ -418,28 +418,102 @@ function calculateRisk() {
 </script>
   <script>
 const API_BASE_URL = "https://pip-dominion-ai-backend.onrender.com";
+const quoteRows = document.querySelectorAll("[data-symbol][data-market]");
+const connectionStatus = document.getElementById("connectionStatus");
+const marketDataStatus = document.getElementById("marketDataStatus");
+const marketDataNote = document.getElementById("marketDataNote");
+const marketPageStatus = document.getElementById("marketPageStatus");
 
-async function checkBackendConnection() {
-    try {
-        const response = await fetch(`${API_BASE_URL}/health`);
-
-        if (!response.ok) {
-            throw new Error("Backend connection failed");
-        }
-
-        const data = await response.json();
-
-        console.log("Pip Dominion AI Backend:", data);
-
-        return data.status === "healthy";
-
-    } catch (error) {
-        console.error("Backend connection error:", error);
-        return false;
-    }
+function formatPrice(value, symbol) {
+  const digits = symbol === "EURUSD" ? 5 : symbol === "XAUUSD" ? 2 : 2;
+  return Number(value).toLocaleString(undefined, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  });
 }
 
-checkBackendConnection();
+function displayQuote(row, quote) {
+  const symbol = row.dataset.symbol;
+  const price = row.querySelector(".price");
+  const timestamp = Number(quote.timestamp);
+  const difference = Date.now() - timestamp;
+  const timestampOkay = Number.isFinite(timestamp) &&
+    Math.abs(difference) <= 5 * 60 * 1000;
+
+  price.textContent =
+    "Bid " + formatPrice(quote.bid, symbol) +
+    " · Ask " + formatPrice(quote.ask, symbol);
+
+  price.title = timestampOkay
+    ? "Provider timestamp: " + new Date(timestamp).toLocaleString()
+    : "Quote returned, but provider timestamp needs verification: " +
+      (Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString() : "missing");
+
+  row.dataset.quoteFreshness = timestampOkay ? "checked" : "verify";
+  return timestampOkay;
+}
+
+async function refreshMarketQuotes() {
+  let successful = 0;
+  let timestampVerified = 0;
+
+  for (const row of quoteRows) {
+    const symbol = row.dataset.symbol;
+    const market = row.dataset.market;
+    const price = row.querySelector(".price");
+
+    try {
+      const response = await fetch(
+        API_BASE_URL + "/api/market/quote/" + market + "/" + symbol,
+        { cache: "no-store" }
+      );
+
+      if (!response.ok) throw new Error("Quote request failed: " + response.status);
+
+      const quote = await response.json();
+
+      if (quote.status !== "connected" ||
+          !Number.isFinite(Number(quote.bid)) ||
+          !Number.isFinite(Number(quote.ask))) {
+        throw new Error("Provider returned an invalid quote");
+      }
+
+      successful++;
+      if (displayQuote(row, quote)) timestampVerified++;
+    } catch (error) {
+      price.textContent = "Quote unavailable";
+      row.dataset.quoteFreshness = "unavailable";
+      console.error("Market quote error for " + symbol, error);
+    }
+  }
+
+  if (successful === quoteRows.length && successful > 0) {
+    if (timestampVerified === successful) {
+      connectionStatus.textContent = "Backend: Connected · SiftingIO";
+      marketDataStatus.textContent = "Connected";
+      marketDataNote.textContent = "SiftingIO quotes received and timestamps checked";
+      if (marketPageStatus) marketPageStatus.textContent = "SiftingIO connected · timestamps checked";
+    } else {
+      connectionStatus.textContent = "Provider connected · check quote timestamps";
+      marketDataStatus.textContent = "Check time";
+      marketDataNote.textContent = "Quotes received; provider timestamps need verification";
+      if (marketPageStatus) marketPageStatus.textContent = "Quotes received · timestamp verification needed";
+    }
+  } else if (successful > 0) {
+    connectionStatus.textContent = "Partially connected · SiftingIO";
+    marketDataStatus.textContent = "Partial";
+    marketDataNote.textContent = successful + " of " + quoteRows.length + " quotes received";
+    if (marketPageStatus) marketPageStatus.textContent = "Some quotes unavailable";
+  } else {
+    connectionStatus.textContent = "Backend: Offline";
+    marketDataStatus.textContent = "Offline";
+    marketDataNote.textContent = "Unable to retrieve SiftingIO quotes";
+    if (marketPageStatus) marketPageStatus.textContent = "SiftingIO quote connection unavailable";
+  }
+}
+
+refreshMarketQuotes();
+setInterval(refreshMarketQuotes, 10000);
 </script>
 </body>
 </html>
