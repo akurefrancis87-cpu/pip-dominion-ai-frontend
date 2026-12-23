@@ -1,0 +1,420 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pip Dominion AI | Trading Intelligence</title>
+<style>
+:root {
+  --bg:#f4f7fb;
+  --panel:#ffffff;
+  --text:#17243a;
+  --muted:#718096;
+  --border:#e5eaf1;
+  --accent:#1769e0;
+  --accent-soft:#eaf2ff;
+  --green:#15966b;
+  --red:#d64b55;
+}
+body.dark {
+  --bg:#101827;
+  --panel:#182438;
+  --text:#edf3fc;
+  --muted:#9aaac0;
+  --border:#2b3a50;
+  --accent:#65a2ff;
+  --accent-soft:#203653;
+  --green:#40c99a;
+  --red:#ff747d;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial, sans-serif;
+  transition:background .2s,color .2s;
+}
+button { cursor:pointer; font:inherit; }
+.app { display:flex; min-height:100vh; }
+.sidebar {
+  width:235px;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  padding:24px 16px;
+  flex-shrink:0;
+}
+.brand { font-size:19px; font-weight:800; margin:4px 8px 5px; }
+.brand span { color:var(--accent); }
+.tagline { color:var(--muted); font-size:11px; margin:0 8px 30px; }
+.nav-label {
+  color:var(--muted);
+  font-size:10px;
+  letter-spacing:1.5px;
+  margin:22px 10px 10px;
+}
+.nav button {
+  width:100%;
+  border:0;
+  background:transparent;
+  color:var(--muted);
+  text-align:left;
+  padding:12px;
+  border-radius:9px;
+  margin:3px 0;
+}
+.nav button.active,.nav button:hover {
+  color:var(--accent);
+  background:var(--accent-soft);
+}
+.main { flex:1; min-width:0; padding:25px 28px; }
+.topbar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+  margin-bottom:26px;
+}
+h1 { font-size:25px; margin:0 0 6px; }
+.subtitle { color:var(--muted); font-size:13px; }
+.top-actions { display:flex; align-items:center; gap:10px; }
+.theme-btn,.outline-btn {
+  border:1px solid var(--border);
+  background:var(--panel);
+  color:var(--text);
+  padding:10px 13px;
+  border-radius:9px;
+}
+.status {
+  font-size:12px;
+  color:var(--muted);
+  background:var(--panel);
+  border:1px solid var(--border);
+  padding:10px 12px;
+  border-radius:9px;
+}
+.grid { display:grid; gap:17px; }
+.stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.card {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:13px;
+  padding:18px;
+  min-width:0;
+}
+.card-label { color:var(--muted); font-size:12px; margin-bottom:12px; }
+.card-value { font-size:22px; font-weight:750; }
+.card-note { color:var(--muted); font-size:11px; margin-top:8px; }
+.section-grid {
+  grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);
+  margin-top:18px;
+}
+.card-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:17px;
+}
+.card-heading h2 { font-size:15px; margin:0; }
+.small { color:var(--muted); font-size:11px; }
+.chart-placeholder {
+  min-height:275px;
+  border:1px dashed var(--border);
+  border-radius:10px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:25px;
+  color:var(--muted);
+}
+.chart-placeholder strong { color:var(--text); margin-bottom:8px; }
+.watch-row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:13px 0;
+  border-bottom:1px solid var(--border);
+  font-size:13px;
+}
+.watch-row:last-child { border:0; }
+.pair { font-weight:700; }
+.pair small { display:block; color:var(--muted); font-weight:400; margin-top:4px; }
+.price { color:var(--muted); font-size:12px; text-align:right; }
+.analysis-box {
+  background:var(--bg);
+  border-radius:10px;
+  padding:15px;
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.6;
+}
+.action-btn {
+  background:var(--accent);
+  color:white;
+  border:0;
+  border-radius:9px;
+  padding:11px 15px;
+  font-weight:650;
+}
+.action-btn:hover { opacity:.9; }
+.full { width:100%; margin-top:14px; }
+.trade-grid { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:18px; }
+.trade-item { padding:13px 0; border-bottom:1px solid var(--border); }
+.trade-item span { display:block; color:var(--muted); font-size:11px; margin-bottom:6px; }
+.trade-item strong { font-size:14px; }
+.notice {
+  border:1px solid var(--border);
+  background:var(--accent-soft);
+  color:var(--text);
+  border-radius:10px;
+  padding:13px;
+  font-size:12px;
+  line-height:1.5;
+  margin-top:17px;
+}
+.footer { text-align:center; color:var(--muted); font-size:11px; padding:25px 0 5px; }
+.page { display:none; }
+.page.active { display:block; }
+@media(max-width:950px) {
+  .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .section-grid { grid-template-columns:1fr; }
+}
+@media(max-width:650px) {
+  .app { display:block; }
+  .sidebar { width:100%; padding:14px; border-right:0; border-bottom:1px solid var(--border); }
+  .tagline { margin-bottom:12px; }
+  .nav { display:flex; overflow-x:auto; gap:4px; }
+  .nav-label { display:none; }
+  .nav button { white-space:nowrap; width:auto; padding:9px 11px; }
+  .main { padding:20px 14px; }
+  .topbar { align-items:flex-start; }
+  .top-actions { flex-direction:column; align-items:flex-end; }
+  .stats { gap:10px; }
+  .card { padding:14px; }
+  .trade-grid { grid-template-columns:1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">PIP <span>DOMINION</span> AI</div>
+    <div class="tagline">TRADING INTELLIGENCE PLATFORM</div>
+    <div class="nav-label">WORKSPACE</div>
+    <nav class="nav">
+      <button class="active" data-page="dashboard">▦ Dashboard</button>
+      <button data-page="markets">◈ Markets</button>
+      <button data-page="analysis">✦ AI Analysis</button>
+      <button data-page="risk">◉ Risk Manager</button>
+      <button data-page="journal">▤ Trading Journal</button>
+      <button data-page="settings">⚙ Settings</button>
+    </nav>
+    <div class="notice">
+      <strong>Pip Dominion AI</strong><br>
+      Trade with clarity. Manage risk. Stay disciplined.
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">Trading Dashboard</h1>
+        <div class="subtitle">Your market intelligence workspace</div>
+      </div>
+      <div class="top-actions">
+        <span class="status" id="connectionStatus">Backend: Not connected</span>
+        <button class="theme-btn" id="themeButton">☾ Dark mode</button>
+      </div>
+    </header>
+
+    <section class="page active" id="dashboard">
+      <div class="grid stats">
+        <div class="card">
+          <div class="card-label">Account Balance</div>
+          <div class="card-value">—</div>
+          <div class="card-note">Connect an account to display</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Today's Profit / Loss</div>
+          <div class="card-value">—</div>
+          <div class="card-note">Waiting for account data</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Open Trades</div>
+          <div class="card-value">—</div>
+          <div class="card-note">No account data connected</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Market Data</div>
+          <div class="card-value">Offline</div>
+          <div class="card-note">Live provider connection pending</div>
+        </div>
+      </div>
+
+      <div class="grid section-grid">
+        <div class="card">
+          <div class="card-heading">
+            <h2>Market Chart</h2>
+            <span class="small">Chart connection pending</span>
+          </div>
+          <div class="chart-placeholder">
+            <strong>Live candlestick chart will appear here</strong>
+            Connect the market-data service to display real prices and candles.
+            <p class="small">No simulated prices are being presented as live data.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-heading">
+            <h2>Market Watchlist</h2>
+            <span class="small">Selected instruments</span>
+          </div>
+          <div class="watch-row"><div class="pair">XAUUSD<small>Gold / US Dollar</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row"><div class="pair">BTCUSD<small>Bitcoin / US Dollar</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row"><div class="pair">EURUSD<small>Euro / US Dollar</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row"><div class="pair">GBPUSD<small>Pound / US Dollar</small></div><div class="price">Waiting for price</div></div>
+          <div class="watch-row"><div class="pair">USDJPY<small>US Dollar / Japanese Yen</small></div><div class="price">Waiting for price</div></div>
+        </div>
+      </div>
+
+      <div class="grid section-grid">
+        <div class="card">
+          <div class="card-heading"><h2>AI Market Analysis</h2><span class="small">Pip Dominion intelligence</span></div>
+          <div class="analysis-box">
+            Upload a chart or connect live market data to request an analysis.
+            The AI analysis engine is not yet connected to this dashboard.
+          </div>
+          <button class="action-btn full" onclick="showPage('analysis')">Open AI Analysis</button>
+        </div>
+        <div class="card">
+          <div class="card-heading"><h2>Trade Setup</h2><span class="small">Latest analysis</span></div>
+          <div class="trade-grid">
+            <div class="trade-item"><span>Direction</span><strong>—</strong></div>
+            <div class="trade-item"><span>Entry</span><strong>—</strong></div>
+            <div class="trade-item"><span>Stop Loss</span><strong>—</strong></div>
+            <div class="trade-item"><span>Take Profit</span><strong>—</strong></div>
+            <div class="trade-item"><span>Risk / Reward</span><strong>—</strong></div>
+            <div class="trade-item"><span>Timeframe</span><strong>—</strong></div>
+          </div>
+          <div class="card-note">Trade values will appear after a successful AI analysis.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="markets">
+      <div class="card">
+        <div class="card-heading"><h2>Market Watchlist</h2><span class="small">Live data connection pending</span></div>
+        <div class="watch-row"><div class="pair">XAUUSD<small>Gold / US Dollar</small></div><div class="price">Waiting for price</div></div>
+        <div class="watch-row"><div class="pair">BTCUSD<small>Bitcoin / US Dollar</small></div><div class="price">Waiting for price</div></div>
+        <div class="watch-row"><div class="pair">EURUSD<small>Euro / US Dollar</small></div><div class="price">Waiting for price</div></div>
+        <div class="watch-row"><div class="pair">GBPUSD<small>Pound / US Dollar</small></div><div class="price">Waiting for price</div></div>
+        <div class="watch-row"><div class="pair">USDJPY<small>US Dollar / Japanese Yen</small></div><div class="price">Waiting for price</div></div>
+      </div>
+    </section>
+
+    <section class="page" id="analysis">
+      <div class="card">
+        <div class="card-heading"><h2>AI Market Analysis</h2><span class="small">Analysis engine connection pending</span></div>
+        <div class="analysis-box">
+          Pip Dominion AI will analyse market structure, order blocks, fair value gaps, supply and demand zones, and relevant price action.
+          <br><br>
+          The analysis service must be connected before trade recommendations can be generated.
+        </div>
+        <div class="notice">Never treat an unverified setup as a live trading signal. Always review risk before placing a trade.</div>
+      </div>
+    </section>
+
+    <section class="page" id="risk">
+      <div class="card">
+        <div class="card-heading"><h2>Risk Manager</h2><span class="small">Position sizing calculator</span></div>
+        <div class="trade-grid">
+          <div class="trade-item"><span>Account balance ($)</span><input id="balance" type="number" value="1000" min="0"></div>
+          <div class="trade-item"><span>Risk percentage (%)</span><input id="riskPercent" type="number" value="1" min="0" max="100" step="0.1"></div>
+          <div class="trade-item"><span>Stop loss distance (pips)</span><input id="stopPips" type="number" value="30" min="0.01"></div>
+        </div>
+        <button class="action-btn" onclick="calculateRisk()">Calculate risk amount</button>
+        <div class="notice" id="riskResult">Enter your values and calculate your planned risk amount.</div>
+        <div class="card-note">This calculates the cash amount at risk only. Correct lot size depends on the instrument and broker contract specifications.</div>
+      </div>
+    </section>
+
+    <section class="page" id="journal">
+      <div class="card">
+        <div class="card-heading"><h2>Trading Journal</h2><span class="small">Performance workspace</span></div>
+        <div class="analysis-box">Your saved analyses and trade history will appear here once journal storage is connected.</div>
+      </div>
+    </section>
+
+    <section class="page" id="settings">
+      <div class="card">
+        <div class="card-heading"><h2>Settings</h2></div>
+        <p class="small">Dashboard appearance</p>
+        <button class="theme-btn" onclick="toggleTheme()">Switch light / dark theme</button>
+        <div class="notice">Backend connection and account settings will be configured after the frontend is deployed.</div>
+      </div>
+    </section>
+
+    <div class="footer">© 2026 Pip Dominion AI · Trading involves risk. No profits are guaranteed.</div>
+  </main>
+</div>
+
+<script>
+const themeButton = document.getElementById("themeButton");
+
+function toggleTheme() {
+  document.body.classList.toggle("dark");
+  const dark = document.body.classList.contains("dark");
+  themeButton.textContent = dark ? "☀ Light mode" : "☾ Dark mode";
+  localStorage.setItem("pipTheme", dark ? "dark" : "light");
+}
+
+if (localStorage.getItem("pipTheme") === "dark") {
+  document.body.classList.add("dark");
+  themeButton.textContent = "☀ Light mode";
+}
+themeButton.addEventListener("click", toggleTheme);
+
+function showPage(pageId) {
+  document.querySelectorAll(".page").forEach(page => page.classList.remove("active"));
+  document.querySelectorAll(".nav button").forEach(button => button.classList.remove("active"));
+  const page = document.getElementById(pageId);
+  if (page) page.classList.add("active");
+  const button = document.querySelector('[data-page="' + pageId + '"]');
+  if (button) button.classList.add("active");
+  const titles = {
+    dashboard:"Trading Dashboard",
+    markets:"Market Watchlist",
+    analysis:"AI Market Analysis",
+    risk:"Risk Manager",
+    journal:"Trading Journal",
+    settings:"Settings"
+  };
+  document.getElementById("pageTitle").textContent = titles[pageId] || "Pip Dominion AI";
+}
+
+document.querySelectorAll(".nav button").forEach(button => {
+  button.addEventListener("click", () => showPage(button.dataset.page));
+});
+
+function calculateRisk() {
+  const balance = Number(document.getElementById("balance").value);
+  const risk = Number(document.getElementById("riskPercent").value);
+  const stop = Number(document.getElementById("stopPips").value);
+  const result = document.getElementById("riskResult");
+
+  if (!Number.isFinite(balance) || !Number.isFinite(risk) ||
+      !Number.isFinite(stop) || balance <= 0 || risk <= 0 ||
+      risk > 100 || stop <= 0) {
+    result.textContent = "Please enter a positive balance, risk from 0 to 100%, and a positive stop-loss distance.";
+    return;
+  }
+  const amount = balance * risk / 100;
+  result.textContent = "Planned maximum risk: $" + amount.toFixed(2) +
+    ". Stop-loss distance: " + stop + " pips. Lot size needs instrument-specific pip value.";
+}
+</script>
+</body>
+</html>
