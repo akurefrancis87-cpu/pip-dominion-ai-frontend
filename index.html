@@ -142,7 +142,10 @@ h1 { font-size:25px; margin:0 0 6px; }
 .timeframe-buttons { flex-wrap:wrap; }
 .timeframe-picker { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .timeframe-picker label { display:flex; align-items:center; gap:7px; }
-.timeframe-favorites { display:flex; gap:5px; flex-wrap:wrap; }
+.timeframe-favorites { display:flex; gap:5px; flex-wrap:nowrap; overflow-x:auto; max-width:100%; padding:2px 0 5px; }
+.timeframe-favorites button { flex:0 0 auto; }
+.timeframe-picker { max-width:100%; }
+#timeframeSelect { max-width:150px; }
 .timeframe-favorites button { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:7px; padding:7px 10px; }
 .timeframe-favorites button.selected { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
 .watch-row[data-market] { cursor:pointer; }
@@ -536,47 +539,37 @@ function updateQuoteRows(market, symbol, quote) {
   document.querySelectorAll('.watch-row[data-market="' + market + '"][data-symbol="' + symbol + '"] .price')
     .forEach(node => { node.innerHTML = html; });
 }
+let quoteRefreshInFlight = false;
 async function refreshMarketQuotes() {
-  const market = chartMarket.value;
-  const pairs = MARKET_SYMBOLS[market] || [];
-  let successful = 0;
-  const results = await Promise.all(pairs.map(async ([symbol]) => {
-    try {
-      const response = await fetch(API_BASE_URL + "/api/market/quote/" + market + "/" + symbol, {cache:"no-store"});
-      const quote = await response.json();
-      if (!response.ok || quote.status !== "connected" ||
-          !Number.isFinite(Number(quote.bid)) || !Number.isFinite(Number(quote.ask))) {
-        throw new Error(quote.detail || "Quote unavailable");
-      }
-      updateQuoteRows(market, symbol, quote);
-      if (symbol === chartSymbol.value) {
-        showSelectedQuote(quote.bid, quote.ask, quote.timestamp);
-        // REST quote fallback keeps the current candle refreshed if the live socket is unavailable.
-        applyLiveTick({b:quote.bid,a:quote.ask,t:quote.timestamp});
-      }
-      return true;
-    } catch (error) {
-      document.querySelectorAll('.watch-row[data-market="' + market + '"][data-symbol="' + symbol + '"] .price')
-        .forEach(node => { node.textContent = "Quote unavailable"; });
-      return false;
+  if (quoteRefreshInFlight) return;
+  const instrument = currentInstrument();
+  if (!instrument.symbol || !instrument.market) return;
+  quoteRefreshInFlight = true;
+  try {
+    const response = await fetch(API_BASE_URL + "/api/market/quote/" +
+      encodeURIComponent(instrument.market) + "/" + encodeURIComponent(instrument.symbol),
+      {cache:"no-store"});
+    const quote = await response.json();
+    if (!response.ok || quote.status !== "connected" ||
+        !Number.isFinite(Number(quote.bid)) || !Number.isFinite(Number(quote.ask))) {
+      throw new Error(quote.detail || "Quote unavailable");
     }
-  }));
-  successful = results.filter(Boolean).length;
-  if (successful === pairs.length && successful > 0) {
+    if (currentInstrument().market !== instrument.market ||
+        currentInstrument().symbol !== instrument.symbol) return;
+    updateQuoteRows(instrument.market, instrument.symbol, quote);
+    showSelectedQuote(quote.bid, quote.ask, quote.timestamp);
+    applyLiveTick({b:quote.bid,a:quote.ask,t:quote.timestamp});
     connectionStatus.textContent = "Backend: Connected · SiftingIO";
     marketDataStatus.textContent = "Connected";
-    marketDataNote.textContent = successful + " " + market + " quotes responding";
-    if (marketPageStatus) marketPageStatus.textContent = successful + " " + market + " instruments responding";
-  } else if (successful > 0) {
-    connectionStatus.textContent = "Partially connected · SiftingIO";
-    marketDataStatus.textContent = "Partial";
-    marketDataNote.textContent = successful + " of " + pairs.length + " " + market + " quotes received";
-    if (marketPageStatus) marketPageStatus.textContent = "Some " + market + " quotes unavailable";
-  } else {
-    connectionStatus.textContent = "Backend: Offline";
-    marketDataStatus.textContent = "Offline";
-    marketDataNote.textContent = "Unable to retrieve " + market + " quotes";
-    if (marketPageStatus) marketPageStatus.textContent = "Market quotes unavailable";
+    marketDataNote.textContent = instrument.symbol + " quote updated";
+    if (marketPageStatus) marketPageStatus.textContent = instrument.symbol + " quote updated";
+  } catch (error) {
+    connectionStatus.textContent = "Quote temporarily unavailable";
+    marketDataStatus.textContent = "Waiting";
+    marketDataNote.textContent = error.message;
+    if (marketPageStatus) marketPageStatus.textContent = error.message;
+  } finally {
+    quoteRefreshInFlight = false;
   }
 }
 function showSelectedQuote(bid, ask, timestamp) {
@@ -594,6 +587,8 @@ let liveSocket = null;
 let reconnectTimer = null;
 let reconnectDelay = 1500;
 let chartRequestId = 0;
+let lastChartInstrument = null;
+let lastChartInterval = null;
 
 const TIMEFRAME_SECONDS = {
   "1m":60,"2m":120,"3m":180,"4m":240,"5m":300,"10m":600,"15m":900,"20m":1200,
@@ -685,10 +680,24 @@ async function loadMarketCandles() {
     if (requestId !== chartRequestId) return;
     if (!response.ok) throw new Error(result.detail || "Historical candle request failed: " + response.status);
     if (!Array.isArray(result.candles) || result.candles.length === 0) throw new Error("No historical candles returned for " + instrument.symbol + ".");
-    candleSeries.setData(result.candles);
-    currentCandle = {...result.candles[result.candles.length - 1]};
-    marketChart.timeScale().fitContent();
-    chartStatus.textContent = instrument.symbol + " · " + selectedInterval + " · Historical data loaded; waiting for live ticks";
+    const historical = result.candles.slice();
+    const sameInstrument = lastChartInstrument &&
+      lastChartInstrument.market === instrument.market &&
+      lastChartInstrument.symbol === instrument.symbol &&
+      lastChartInterval === selectedInterval;
+    if (sameInstrument && currentCandle) {
+      const lastHistorical = historical[historical.length - 1];
+      if (lastHistorical && currentCandle.time >= lastHistorical.time) {
+        if (currentCandle.time === lastHistorical.time) historical[historical.length - 1] = {...currentCandle};
+        else historical.push({...currentCandle});
+      }
+    }
+    candleSeries.setData(historical);
+    currentCandle = {...historical[historical.length - 1]};
+    lastChartInstrument = {...instrument};
+    lastChartInterval = selectedInterval;
+    if (!sameInstrument) marketChart.timeScale().fitContent();
+    chartStatus.textContent = instrument.symbol + " · " + selectedInterval + " · Historical data loaded; live quote refresh active";
   } catch (error) {
     if (requestId === chartRequestId) chartStatus.textContent = error.message;
     console.error("Market chart error", error);
@@ -718,7 +727,7 @@ function applyLiveTick(frame) {
     return;
   }
   candleSeries.update(currentCandle);
-  chartStatus.textContent = chartSymbol.value + " · " + selectedInterval + " · LIVE SiftingIO stream";
+  chartStatus.textContent = chartSymbol.value + " · " + selectedInterval + " · Live price updating";
 }
 function connectLiveStream() {
   if (liveSocket) {
@@ -797,9 +806,9 @@ renderPairOptions("XAUUSD");
 renderWatchlists();
 renderFavoriteTimeframes();
 refreshMarketQuotes();
-setInterval(refreshMarketQuotes, 15000);
+setInterval(refreshMarketQuotes, 5000);
 setupMarketChart();
-setInterval(loadMarketCandles, 300000);
+setInterval(loadMarketCandles, 60000);
 </script>
 </body>
 </html>
