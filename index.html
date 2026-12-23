@@ -549,7 +549,11 @@ async function refreshMarketQuotes() {
         throw new Error(quote.detail || "Quote unavailable");
       }
       updateQuoteRows(market, symbol, quote);
-      if (symbol === chartSymbol.value) showSelectedQuote(quote.bid, quote.ask, quote.timestamp);
+      if (symbol === chartSymbol.value) {
+        showSelectedQuote(quote.bid, quote.ask, quote.timestamp);
+        // REST quote fallback keeps the current candle refreshed if the live socket is unavailable.
+        applyLiveTick({b:quote.bid,a:quote.ask,t:quote.timestamp});
+      }
       return true;
     } catch (error) {
       document.querySelectorAll('.watch-row[data-market="' + market + '"][data-symbol="' + symbol + '"] .price')
