@@ -312,6 +312,7 @@ body.dark .quote-values .ask { color:#40c99a; }
             <button type="button" class="outline-btn" id="goToLatestCandles" title="Jump to the latest candles" aria-label="Go to latest candles">◎ Latest</button>
             <span class="small" id="selectedQuote">Waiting for live bid / ask…</span>
             <span class="small" id="chartStatus">Loading historical candles…</span>
+            <span class="small" id="liveStreamStatus">Live stream: waiting…</span>
           </div>
           <div id="marketChart" role="img" aria-label="Live market candlestick chart"></div>
           <div class="analysis-box" id="marketAnalysisResult" style="margin-top:14px">Choose a market, enter a symbol, select a timeframe, then press Analyse Market.</div>
@@ -466,6 +467,7 @@ const marketPageStatus = document.getElementById("marketPageStatus");
 const chartSymbol = document.getElementById("chartSymbol");
 const chartMarket = document.getElementById("chartMarket");
 const chartStatus = document.getElementById("chartStatus");
+const liveStreamStatus = document.getElementById("liveStreamStatus");
 const selectedQuote = document.getElementById("selectedQuote");
 const analysisResult = document.getElementById("marketAnalysisResult");
 const timeframeSelect = document.getElementById("timeframeSelect");
@@ -722,8 +724,8 @@ async function loadMarketCandles() {
       "?interval=" + selectedInterval + "&limit=300", {cache:"no-store"});
     const result = await response.json();
     if (requestId !== chartRequestId) return;
-    if (!response.ok) throw new Error(result.detail || "Historical candle request failed: " + response.status);
-    if (!Array.isArray(result.candles) || result.candles.length === 0) throw new Error("No historical candles returned for " + instrument.symbol + ".");
+    if (!response.ok) throw new Error(result.detail || "Historical candle request failed: HTTP " + response.status);
+    if (!Array.isArray(result.candles) || result.candles.length === 0) throw new Error("SiftingIO returned zero historical candles for " + instrument.market + "/" + instrument.symbol + " (" + selectedInterval + ").");
     const uniqueCandles = new Map();
     result.candles.forEach(candle => {
       const time = Number(candle.time);
@@ -747,8 +749,13 @@ async function loadMarketCandles() {
     lastChartInstrument = {...instrument};
     lastChartInterval = selectedInterval;
     chartDataReady = true;
-    if (!sameInstrument) marketChart.timeScale().fitContent();
-    chartStatus.textContent = instrument.symbol + " · " + selectedInterval + " · Historical data loaded; live quote refresh active";
+    if (!sameInstrument) {
+      candleSeries.priceScale().applyOptions({autoScale:true});
+      marketChart.timeScale().fitContent();
+    }
+    const firstTime = new Date(historical[0].time * 1000).toISOString();
+    const lastTime = new Date(historical[historical.length - 1].time * 1000).toISOString();
+    chartStatus.textContent = instrument.symbol + " · " + selectedInterval + " · " + historical.length + " candles loaded · " + firstTime + " to " + lastTime;
   } catch (error) {
     if (requestId === chartRequestId) chartStatus.textContent = error.message;
     console.error("Market chart error", error);
@@ -789,7 +796,7 @@ function connectLiveStream() {
   if (reconnectTimer) clearTimeout(reconnectTimer);
   const instrument = currentInstrument();
   const socketUrl = API_BASE_URL.replace(/^http/,"ws") + "/ws/market/" + instrument.market + "/" + instrument.symbol;
-  chartStatus.textContent = "Connecting live price stream for " + instrument.symbol + "…";
+  liveStreamStatus.textContent = "Live stream: connecting " + instrument.symbol + "…";
   try {
     const socket = new WebSocket(socketUrl);
     liveSocket = socket;
@@ -797,23 +804,24 @@ function connectLiveStream() {
     socket.onmessage = event => {
       let frame;
       try { frame = JSON.parse(event.data); } catch (error) { return; }
+      if (liveSocket !== socket) return;
       if (frame.f === "tick" && frame.s === chartSymbol.value) applyLiveTick(frame);
-      else if (frame.f === "error") chartStatus.textContent = frame.message || "Live stream error";
+      else if (frame.f === "error") liveStreamStatus.textContent = "Live stream error: " + (frame.message || "unknown error");
       else if (frame.f === "status" && frame.status === "connected") {
-        chartStatus.textContent = chartSymbol.value + " · " + selectedInterval + " · Live stream connected";
+        liveStreamStatus.textContent = "Live stream: connected to " + chartSymbol.value;
       }
     };
-    socket.onerror = () => { chartStatus.textContent = "Live stream unavailable; reconnecting…"; };
+    socket.onerror = () => { if (liveSocket === socket) liveStreamStatus.textContent = "Live stream unavailable; reconnecting…"; };
     socket.onclose = () => {
       if (liveSocket !== socket) return;
-      chartStatus.textContent = "Live stream disconnected; reconnecting…";
+      liveStreamStatus.textContent = "Live stream disconnected; reconnecting…";
       reconnectTimer = setTimeout(() => {
         reconnectDelay = Math.min(reconnectDelay * 2, 30000);
         connectLiveStream();
       }, reconnectDelay);
     };
   } catch (error) {
-    chartStatus.textContent = "Could not start live stream: " + error.message;
+    liveStreamStatus.textContent = "Could not start live stream: " + error.message;
   }
 }
 
