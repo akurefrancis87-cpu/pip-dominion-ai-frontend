@@ -721,7 +721,7 @@ async function loadMarketCandles() {
   chartStatus.textContent = "Loading " + instrument.symbol + " " + selectedInterval + " historical candles…";
   try {
     const response = await fetch(API_BASE_URL + "/api/market/bars/" + instrument.market + "/" + instrument.symbol +
-      "?interval=" + selectedInterval + "&limit=300", {cache:"no-store"});
+      "?interval=" + selectedInterval + "&limit=200", {cache:"no-store"});
     const result = await response.json();
     if (requestId !== chartRequestId) return;
     if (!response.ok) throw new Error(result.detail || "Historical candle request failed: HTTP " + response.status);
@@ -744,7 +744,22 @@ async function loadMarketCandles() {
         else historical.push({...currentCandle});
       }
     }
-    candleSeries.setData(historical);
+    // Insert a single whitespace point across every missing time interval.
+    // Lightweight Charts then spaces real candles evenly without inventing OHLC prices.
+    const intervalSeconds = TIMEFRAME_SECONDS[selectedInterval] || 60;
+    const displayCandles = [];
+    for (let i = 0; i < historical.length; i++) {
+      const candle = historical[i];
+      if (i > 0) {
+        const previous = historical[i - 1];
+        if (candle.time - previous.time > intervalSeconds * 1.5) {
+          const gapTime = previous.time + intervalSeconds;
+          if (gapTime < candle.time) displayCandles.push({time:gapTime});
+        }
+      }
+      displayCandles.push(candle);
+    }
+    candleSeries.setData(displayCandles);
     currentCandle = {...historical[historical.length - 1]};
     lastChartInstrument = {...instrument};
     lastChartInterval = selectedInterval;
@@ -772,6 +787,10 @@ function applyLiveTick(frame) {
   const timestamp = Math.floor(Number(frame.t || Date.now()) / 1000);
   const bucket = Math.floor(timestamp / seconds) * seconds;
   if (!currentCandle || bucket > currentCandle.time) {
+    if (currentCandle && bucket - currentCandle.time > seconds * 1.5) {
+      const gapTime = currentCandle.time + seconds;
+      if (gapTime < bucket) candleSeries.update({time:gapTime});
+    }
     currentCandle = {time:bucket,open:price,high:price,low:price,close:price};
   } else if (bucket === currentCandle.time) {
     currentCandle = {
