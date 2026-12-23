@@ -806,7 +806,7 @@ function pointFromPointer(event) {
   const price = candleSeries.coordinateToPrice(y);
   if (time == null || !Number.isFinite(Number(price))) return null;
   const timestamp = typeof time === "number" ? time : Math.floor(Date.UTC(time.year,time.month-1,time.day)/1000);
-  return {time:timestamp,price:Number(price)};
+  return {time:timestamp,price:Number(price),x,y};
 }
 function handleDrawingClick(event) {
   if (drawingTool === "cursor") return;
