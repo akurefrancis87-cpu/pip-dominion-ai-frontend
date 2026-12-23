@@ -492,6 +492,19 @@ function calculateRisk() {
   <script>
 const API_BASE_URL = "https://pip-dominion-ai-backend.onrender.com";
 const connectionStatus = document.getElementById("connectionStatus");
+async function checkBackendConnection() {
+  try {
+    const response = await fetch(API_BASE_URL + "/health", {cache:"no-store"});
+    if (!response.ok) throw new Error("Health check HTTP " + response.status);
+    const result = await response.json();
+    if (result.status !== "healthy") throw new Error("Backend health check failed");
+    connectionStatus.textContent = "Backend: Connected";
+    connectionStatus.title = "Pip Dominion AI backend is responding";
+  } catch (error) {
+    connectionStatus.textContent = "Backend: Not connected";
+    connectionStatus.title = error.message || "Backend health check failed";
+  }
+}
 const marketDataStatus = document.getElementById("marketDataStatus");
 const marketDataNote = document.getElementById("marketDataNote");
 const marketPageStatus = document.getElementById("marketPageStatus");
@@ -626,12 +639,10 @@ async function refreshMarketQuotes() {
     updateQuoteRows(instrument.market, instrument.symbol, quote);
     showSelectedQuote(quote.bid, quote.ask, quote.timestamp);
     applyLiveTick({b:quote.bid,a:quote.ask,t:quote.timestamp});
-    connectionStatus.textContent = "Backend: Connected · SiftingIO";
     marketDataStatus.textContent = "Connected";
     marketDataNote.textContent = instrument.symbol + " quote updated";
     if (marketPageStatus) marketPageStatus.textContent = instrument.symbol + " quote updated";
   } catch (error) {
-    connectionStatus.textContent = "Quote temporarily unavailable";
     marketDataStatus.textContent = "Waiting";
     marketDataNote.textContent = error.message;
     if (marketPageStatus) marketPageStatus.textContent = error.message;
@@ -1196,6 +1207,8 @@ document.getElementById("analyzeMarketButton").addEventListener("click", async (
 renderPairOptions("XAUUSD");
 renderWatchlists();
 renderFavoriteTimeframes();
+checkBackendConnection();
+setInterval(checkBackendConnection, 15000);
 refreshMarketQuotes();
 setInterval(refreshMarketQuotes, 5000);
 refreshWatchlistQuotes();
