@@ -302,6 +302,23 @@ body.dark .quote-values .ask { color:#40c99a; }
             <h2>Market Chart</h2>
             <span class="small">Live SiftingIO market chart</span>
           </div>
+          <div id="dominionVoicePanel" style="display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:11px 12px;margin:10px 0 13px;border:1px solid var(--border);border-radius:10px;background:var(--bg)">
+            <strong style="font-size:13px">🎙 Dominion Voice AI</strong>
+            <button type="button" class="action-btn" id="dominionVoiceToggle" aria-pressed="false">Voice AI: OFF</button>
+            <button type="button" class="outline-btn" id="dominionVoicePause" disabled>Pause</button>
+            <button type="button" class="outline-btn" id="dominionVoiceRepeat" disabled>Repeat</button>
+            <label class="small">Voice
+              <select id="dominionVoiceGender" style="padding:6px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text)">
+                <option value="auto">Default</option><option value="female">Female</option><option value="male">Male</option>
+              </select>
+            </label>
+            <label class="small">Speed
+              <select id="dominionVoiceSpeed" style="padding:6px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text)">
+                <option value="0.85">Slow</option><option value="1" selected>Normal</option><option value="1.15">Fast</option>
+              </select>
+            </label>
+            <span class="small" id="dominionVoiceStatus" role="status" aria-live="polite">Off · Turn on to hear chart analysis.</span>
+          </div>
           <div class="chart-toolbar">
             <label>Market
               <select id="chartMarket">
@@ -1380,6 +1397,150 @@ document.getElementById("goToLatestCandles").addEventListener("click", () => {
   if (marketChart) marketChart.timeScale().scrollToRealTime();
 });
 let marketAnalysisRequestId = 0;
+
+// Dominion Voice AI uses the browser's built-in speech engine; no paid API is required.
+const dominionVoice = {
+  enabled:false, paused:false, latestText:"", latestFingerprint:"", voices:[],
+  supported:("speechSynthesis" in window) && ("SpeechSynthesisUtterance" in window)
+};
+const voiceToggle = document.getElementById("dominionVoiceToggle");
+const voicePause = document.getElementById("dominionVoicePause");
+const voiceRepeat = document.getElementById("dominionVoiceRepeat");
+const voiceStatus = document.getElementById("dominionVoiceStatus");
+const voiceGender = document.getElementById("dominionVoiceGender");
+const voiceSpeed = document.getElementById("dominionVoiceSpeed");
+
+function refreshDominionVoices() {
+  if (!dominionVoice.supported) return;
+  dominionVoice.voices = window.speechSynthesis.getVoices() || [];
+}
+function setDominionVoiceStatus(message) {
+  if (voiceStatus) voiceStatus.textContent = message;
+}
+function selectedDominionVoice() {
+  const voices = dominionVoice.voices;
+  const preference = voiceGender.value;
+  if (preference === "auto" || !voices.length) return voices.find(v => v.default) || voices[0] || null;
+  const terms = preference === "female"
+    ? ["female","woman","zira","samantha","karen","victoria","susan","aria","jenny"]
+    : ["male","man","david","mark","guy","daniel","james","alex"];
+  return voices.find(v => terms.some(term => v.name.toLowerCase().includes(term))) ||
+    voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) ||
+    voices[0] || null;
+}
+function speakDominionAnalysis() {
+  if (!dominionVoice.supported) {
+    setDominionVoiceStatus("Speech is not supported by this browser.");
+    return;
+  }
+  if (!dominionVoice.enabled || !dominionVoice.latestText) return;
+  if (dominionVoice.paused) {
+    setDominionVoiceStatus("Paused · Resume to continue.");
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(dominionVoice.latestText);
+  utterance.rate = Number(voiceSpeed.value) || 1;
+  utterance.pitch = 1;
+  const voice = selectedDominionVoice();
+  if (voice) utterance.voice = voice;
+  utterance.onstart = () => setDominionVoiceStatus("Speaking · Live chart explanation");
+  utterance.onend = () => setDominionVoiceStatus("On · Waiting for a meaningful analysis change.");
+  utterance.onerror = () => setDominionVoiceStatus("Voice playback could not start. Check browser audio settings.");
+  window.speechSynthesis.speak(utterance);
+}
+function updateDominionVoiceFromAnalysis(result, setup) {
+  const instrument = result.symbol || currentInstrument().symbol;
+  const interval = result.interval || selectedInterval;
+  const parts = [
+    "Pip Dominion Voice AI market update.",
+    instrument + " on the " + interval + " timeframe.",
+    "Market direction: " + (result.direction || "not established") + ".",
+    "Market structure: " + (result.structure || "not established") + ".",
+    "Liquidity: " + (result.liquidity || "not established") + "."
+  ];
+  if (setup) {
+    parts.push("A potential " + setup.direction + " setup has been identified using " + setup.entry_type + ".");
+    parts.push("Potential entry: " + setup.entry + ".");
+    parts.push("Stop loss: " + setup.stop_loss + ".");
+    if (setup.take_profit_1 != null) parts.push("First take profit: " + setup.take_profit_1 + ".");
+    if (setup.take_profit_2 != null) parts.push("Second take profit: " + setup.take_profit_2 + ".");
+    parts.push("This is an analytical setup, not a guaranteed result. Verify the levels and manage your risk.");
+  } else {
+    parts.push("There is no qualifying trade setup at the moment. No entry recommendation. Wait for clearer conditions and manage your risk.");
+  }
+  const fingerprint = JSON.stringify({
+    symbol:instrument, interval, direction:result.direction, structure:result.structure,
+    liquidity:result.liquidity, setup:setup ? {
+      direction:setup.direction, entry_type:setup.entry_type, entry:setup.entry,
+      stop_loss:setup.stop_loss, tp1:setup.take_profit_1, tp2:setup.take_profit_2
+    } : null
+  });
+  dominionVoice.latestText = parts.join(" ");
+  if (fingerprint !== dominionVoice.latestFingerprint) {
+    dominionVoice.latestFingerprint = fingerprint;
+    if (dominionVoice.enabled) speakDominionAnalysis();
+  }
+}
+if (dominionVoice.supported) {
+  refreshDominionVoices();
+  window.speechSynthesis.onvoiceschanged = refreshDominionVoices;
+  voiceToggle.addEventListener("click", () => {
+    dominionVoice.enabled = !dominionVoice.enabled;
+    voiceToggle.textContent = dominionVoice.enabled ? "Voice AI: ON" : "Voice AI: OFF";
+    voiceToggle.setAttribute("aria-pressed", String(dominionVoice.enabled));
+    voicePause.disabled = !dominionVoice.enabled;
+    voiceRepeat.disabled = !dominionVoice.enabled;
+    if (!dominionVoice.enabled) {
+      window.speechSynthesis.cancel();
+      dominionVoice.paused = false;
+      voicePause.textContent = "Pause";
+      setDominionVoiceStatus("Off · Voice announcements stopped.");
+    } else if (dominionVoice.latestText) {
+      dominionVoice.paused = false;
+      speakDominionAnalysis();
+    } else {
+      setDominionVoiceStatus("On · Analysing the current chart for the first explanation.");
+      analyseCurrentMarket(true);
+    }
+  });
+  voicePause.addEventListener("click", () => {
+    if (!dominionVoice.enabled) return;
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+      dominionVoice.paused = false;
+      voicePause.textContent = "Pause";
+      setDominionVoiceStatus("Resuming voice explanation…");
+    } else {
+      window.speechSynthesis.pause();
+      dominionVoice.paused = true;
+      voicePause.textContent = "Resume";
+      setDominionVoiceStatus("Paused.");
+    }
+  });
+  voiceRepeat.addEventListener("click", () => {
+    if (!dominionVoice.latestText) {
+      setDominionVoiceStatus("No analysis is available to repeat yet.");
+      return;
+    }
+    dominionVoice.paused = false;
+    voicePause.textContent = "Pause";
+    speakDominionAnalysis();
+  });
+  voiceGender.addEventListener("change", () => {
+    refreshDominionVoices();
+    if (dominionVoice.enabled && dominionVoice.latestText) speakDominionAnalysis();
+  });
+  voiceSpeed.addEventListener("change", () => {
+    if (dominionVoice.enabled && dominionVoice.latestText) speakDominionAnalysis();
+  });
+} else {
+  voiceToggle.disabled = true;
+  voicePause.disabled = true;
+  voiceRepeat.disabled = true;
+  setDominionVoiceStatus("Your browser does not support built-in speech.");
+}
+
 async function analyseCurrentMarket(showLoading = true) {
   const instrument = currentInstrument();
   const requestId = ++marketAnalysisRequestId;
@@ -1408,6 +1569,7 @@ async function analyseCurrentMarket(showLoading = true) {
       '<div class="analysis-line"><strong>Supply zone:</strong> ' + result.supply_zone.low + ' – ' + result.supply_zone.high + '</div>' +
       (setup ? '<div class="analysis-line"><strong>Potential setup:</strong> ' + setup.direction + ' · ' + setup.entry_type + '</div><div class="analysis-line"><strong>Entry:</strong> ' + setup.entry + ' · <strong>SL:</strong> ' + setup.stop_loss + '</div><div class="analysis-line"><strong>TP1 (1:2):</strong> ' + setup.take_profit_1 + ' · <strong>TP2 (1:3):</strong> ' + setup.take_profit_2 + '</div>' : '<div class="analysis-line"><strong>Trade setup:</strong> No qualifying setup. No entry recommendation.</div>') +
       '<div style="margin-top:9px;font-size:11px">' + result.disclaimer + '</div>';
+    updateDominionVoiceFromAnalysis(result, setup);
   } catch (error) {
     if (requestId === marketAnalysisRequestId) {
       analysisResult.textContent = "Analysis unavailable: " + error.message;
