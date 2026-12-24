@@ -237,9 +237,13 @@ body.dark .quote-values .ask { color:#40c99a; }
   .card { padding:14px; }
   .trade-grid { grid-template-columns:1fr 1fr; }
 }
+
+/* Client authentication gate */
+body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-height:100vh;padding:28px 16px;align-items:center;justify-content:center;background:var(--bg);color:var(--text)}body:not(.authenticated) #authGate{display:flex}.auth-card{width:min(100%,460px);background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:26px;box-shadow:0 12px 36px rgba(20,35,60,.08)}.auth-brand{font-size:22px;font-weight:800;margin-bottom:6px}.auth-brand span{color:var(--accent)}.auth-subtitle{color:var(--muted);font-size:13px;margin-bottom:22px}.auth-field{margin:13px 0}.auth-field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}.auth-field input{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}.auth-password-wrap{display:flex;gap:7px}.auth-password-wrap input{flex:1;min-width:0}.auth-eye{border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);padding:0 12px}.auth-switch{border:0;background:none;color:var(--accent);cursor:pointer;padding:8px 0;font-size:13px}.auth-message{min-height:20px;margin-top:12px;font-size:12px;line-height:1.5;color:var(--muted)}.auth-rules{color:var(--muted);font-size:11px;line-height:1.7;margin:8px 0}.auth-user{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
+<div id="authGate"><div class="auth-card"><div class="auth-brand">PIP <span>DOMINION</span> AI</div><div class="auth-subtitle">Secure access to your trading intelligence workspace</div><div id="authRegisterFields"><div class="auth-field"><label for="authFullName">Full name</label><input id="authFullName" type="text" autocomplete="name" maxlength="100" placeholder="Enter your full name"></div></div><div class="auth-field"><label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" maxlength="254" placeholder="Enter your email address" required></div><div class="auth-field"><label for="authPassword">Password</label><div class="auth-password-wrap"><input id="authPassword" type="password" autocomplete="new-password" placeholder="Create a secure password" required><button class="auth-eye" type="button" data-toggle-password="authPassword">Show</button></div></div><div id="authConfirmWrap" class="auth-field"><label for="authConfirmPassword">Confirm password</label><div class="auth-password-wrap"><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter your password"><button class="auth-eye" type="button" data-toggle-password="authConfirmPassword">Show</button></div></div><div id="authPasswordRules" class="auth-rules">At least 8 characters, uppercase, lowercase, a number and a special character.</div><button id="authSubmit" class="action-btn full" type="button">Create account</button><button id="authModeToggle" class="auth-switch" type="button">Already registered? Log in</button><div id="authMessage" class="auth-message" role="status" aria-live="polite"></div></div></div>
 <div class="app">
   <aside class="sidebar">
     <div class="brand">PIP <span>DOMINION</span> AI</div>
@@ -267,6 +271,8 @@ body.dark .quote-values .ask { color:#40c99a; }
         <div class="subtitle">Your market intelligence workspace</div>
       </div>
       <div class="top-actions">
+        <span class="auth-user" id="signedInUser"></span>
+        <button class="theme-btn" id="authSignOut" type="button">Sign out</button>
         <span class="status" id="connectionStatus">Backend: Not connected</span>
         <button class="theme-btn" id="themeButton">☾ Dark mode</button>
       </div>
@@ -528,6 +534,26 @@ body.dark .quote-values .ask { color:#40c99a; }
     <div class="footer">© 2026 Pip Dominion AI · Trading involves risk. No profits are guaranteed.</div>
   </main>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=>{
+ const client=window.supabase.createClient("https://lztktksxounxwfdlpsyn.supabase.co","sb_publishable_Bl0IA5015ElieBsO5sPrgw_8zWGSBxC");window.pipDominionSupabase=client;
+ let mode="register";const el=id=>document.getElementById(id);const msg=t=>el("authMessage").textContent=t;
+ function setMode(m){mode=m;const reg=m==="register";el("authRegisterFields").style.display=reg?"block":"none";el("authConfirmWrap").style.display=reg?"block":"none";el("authPasswordRules").style.display=reg?"block":"none";el("authPassword").autocomplete=reg?"new-password":"current-password";el("authSubmit").textContent=reg?"Create account":"Log in";el("authModeToggle").textContent=reg?"Already registered? Log in":"Need an account? Register";el("authPassword").value="";el("authConfirmPassword").value="";msg("");}
+ function enter(user){document.body.classList.add("authenticated");el("signedInUser").textContent=user.user_metadata?.full_name||user.email||"Signed in";}
+ function leave(){document.body.classList.remove("authenticated");el("signedInUser").textContent="";}
+ document.querySelectorAll("[data-toggle-password]").forEach(b=>b.addEventListener("click",()=>{const f=el(b.dataset.togglePassword),show=f.type==="password";f.type=show?"text":"password";b.textContent=show?"Hide":"Show";}));
+ el("authModeToggle").addEventListener("click",()=>setMode(mode==="register"?"login":"register"));
+ el("authSubmit").addEventListener("click",async()=>{const email=el("authEmail").value.trim(),password=el("authPassword").value,btn=el("authSubmit");if(!email||!el("authEmail").checkValidity()){msg("Enter a valid email address.");return;}btn.disabled=true;
+ try{if(mode==="register"){const name=el("authFullName").value.trim();if(!name){msg("Enter your full name.");return;}if(password.length<8||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!/[^A-Za-z0-9]/.test(password)){msg("Password needs 8+ characters, uppercase, lowercase, a number and a special character.");return;}if(password!==el("authConfirmPassword").value){msg("The passwords do not match.");return;}btn.textContent="Creating account…";msg("Registering your account…");const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;if(data.session&&data.user)enter(data.user);else msg("Registration received. Check your email and click the verification link before logging in.");}
+ else{btn.textContent="Logging in…";msg("Checking your login…");const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw error;enter(data.user);}}
+ catch(e){msg(e.message||"Authentication failed. Please try again.");}finally{btn.disabled=false;btn.textContent=mode==="register"?"Create account":"Log in";}});
+ el("authSignOut").addEventListener("click",async()=>{const {error}=await client.auth.signOut();if(error){alert("Could not sign out: "+error.message);return;}leave();setMode("login");});
+ client.auth.getSession().then(({data,error})=>{if(error){msg(error.message);return;}if(data.session?.user)enter(data.session.user);else{leave();setMode("register");}});
+ client.auth.onAuthStateChange((event,session)=>{if(session?.user)enter(session.user);else if(event==="SIGNED_OUT")leave();});
+})();
+</script>
 
 <script>
 const themeButton = document.getElementById("themeButton");
