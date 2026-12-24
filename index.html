@@ -249,7 +249,7 @@ body.dark .quote-values .ask { color:#40c99a; }
       <button class="active" data-page="dashboard">▦ Dashboard</button>
       <button data-page="markets">◈ Markets</button>
       <button data-page="analysis">✦ AI Analysis</button>
-      <button data-page="risk">◉ Risk Manager</button>
+      <button data-page="risk">◉ Dominion Size Calculator</button>
       <button data-page="journal">▤ Trading Journal</button>
       <button data-page="settings">⚙ Settings</button>
     </nav>
@@ -402,15 +402,22 @@ body.dark .quote-values .ask { color:#40c99a; }
 
     <section class="page" id="risk">
       <div class="card">
-        <div class="card-heading"><h2>Risk Manager</h2><span class="small">Position sizing calculator</span></div>
+        <div class="card-heading"><h2>Dominion Size Calculator</h2><span class="small">Calculate risk, trade units and position size</span></div>
         <div class="trade-grid">
-          <div class="trade-item"><span>Account balance ($)</span><input id="balance" type="number" value="1000" min="0"></div>
-          <div class="trade-item"><span>Risk percentage (%)</span><input id="riskPercent" type="number" value="1" min="0" max="100" step="0.1"></div>
-          <div class="trade-item"><span>Stop loss distance (pips)</span><input id="stopPips" type="number" value="30" min="0.01"></div>
+          <div class="trade-item"><label for="sizeInstrument">Currency pair / instrument</label>
+            <select id="sizeInstrument">
+              <optgroup label="Forex"><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>AUDUSD</option><option>USDCAD</option><option>USDCHF</option><option>NZDUSD</option><option>EURJPY</option><option>GBPJPY</option><option>EURGBP</option><option>AUDJPY</option><option>EURAUD</option><option>EURCHF</option><option>EURCAD</option><option>EURNZD</option><option>GBPCHF</option><option>GBPCAD</option><option>GBPAUD</option><option>GBPNZD</option><option>AUDCAD</option><option>AUDCHF</option><option>AUDNZD</option><option>CADJPY</option><option>CADCHF</option><option>CHFJPY</option><option>NZDJPY</option><option>NZDCAD</option><option>NZDCHF</option></optgroup>
+              <optgroup label="Commodities"><option>XAUUSD</option></optgroup><optgroup label="Crypto"><option>BTCUSD</option></optgroup>
+            </select>
+          </div>
+          <div class="trade-item"><label for="accountCurrency">Account currency</label><select id="accountCurrency"><option>USD</option><option>UGX</option><option>JPY</option><option>EUR</option><option>IDR</option><option>GBP</option><option>ZAR</option></select></div>
+          <div class="trade-item"><label for="sizeBalance">Account balance</label><input id="sizeBalance" type="number" value="1000" min="0.01" step="any"></div>
+          <div class="trade-item"><label for="sizeRiskPercent">Risk percentage (%)</label><input id="sizeRiskPercent" type="number" value="1" min="0.01" max="100" step="any"></div>
+          <div class="trade-item"><label for="sizeStopLoss">Stop-loss distance <span id="stopUnitLabel">(pips)</span></label><input id="sizeStopLoss" type="number" value="30" min="0.000001" step="any"></div>
         </div>
-        <button class="action-btn" onclick="calculateRisk()">Calculate risk amount</button>
-        <div class="notice" id="riskResult">Enter your values and calculate your planned risk amount.</div>
-        <div class="card-note">This calculates the cash amount at risk only. Correct lot size depends on the instrument and broker contract specifications.</div>
+        <button class="action-btn" type="button" onclick="calculateRisk()">Calculate position size</button>
+        <div class="notice" id="riskResult" aria-live="polite">Choose your instrument, enter your account balance, risk percentage and stop-loss distance, then calculate.</div>
+        <div class="card-note">Forex uses standard 100,000-unit lots and pip sizes. XAUUSD assumes 1 lot = 100 troy ounces; BTCUSD assumes 1 lot = 1 BTC. Currency conversion uses live SiftingIO FX quotes where available. Confirm your broker's contract specifications before trading.</div>
       </div>
     </section>
 
@@ -461,7 +468,7 @@ function showPage(pageId) {
     dashboard:"Trading Dashboard",
     markets:"Market Watchlist",
     analysis:"AI Market Analysis",
-    risk:"Risk Manager",
+    risk:"Dominion Size Calculator",
     journal:"Trading Journal",
     settings:"Settings"
   };
@@ -472,22 +479,68 @@ document.querySelectorAll(".nav button").forEach(button => {
   button.addEventListener("click", () => showPage(button.dataset.page));
 });
 
-function calculateRisk() {
-  const balance = Number(document.getElementById("balance").value);
-  const risk = Number(document.getElementById("riskPercent").value);
-  const stop = Number(document.getElementById("stopPips").value);
-  const result = document.getElementById("riskResult");
-
-  if (!Number.isFinite(balance) || !Number.isFinite(risk) ||
-      !Number.isFinite(stop) || balance <= 0 || risk <= 0 ||
-      risk > 100 || stop <= 0) {
-    result.textContent = "Please enter a positive balance, risk from 0 to 100%, and a positive stop-loss distance.";
-    return;
+async function calculateRisk() {
+  const instrument=document.getElementById("sizeInstrument").value.toUpperCase();
+  const accountCurrency=document.getElementById("accountCurrency").value.toUpperCase();
+  const balance=Number(document.getElementById("sizeBalance").value);
+  const riskPercent=Number(document.getElementById("sizeRiskPercent").value);
+  const stopDistance=Number(document.getElementById("sizeStopLoss").value);
+  const result=document.getElementById("riskResult");
+  const isGold=instrument==="XAUUSD", isBitcoin=instrument==="BTCUSD";
+  const quoteCurrency=(isGold||isBitcoin)?"USD":instrument.slice(3,6);
+  const unitLabel=(isGold||isBitcoin)?"price units (USD)":"pips";
+  if (![balance,riskPercent,stopDistance].every(Number.isFinite)||balance<=0||riskPercent<=0||riskPercent>100||stopDistance<=0) {
+    result.textContent="Enter a positive balance, risk percentage from 0.01 to 100, and a positive stop-loss distance."; return;
   }
-  const amount = balance * risk / 100;
-  result.textContent = "Planned maximum risk: $" + amount.toFixed(2) +
-    ". Stop-loss distance: " + stop + " pips. Lot size needs instrument-specific pip value.";
+  const riskMoney=balance*riskPercent/100;
+  result.textContent="Calculating with live "+quoteCurrency+" to "+accountCurrency+" currency conversion…";
+  const fetchRate=async symbol=>{
+    const response=await fetch(API_BASE_URL+"/api/market/quote/forex/"+symbol,{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok||!Number.isFinite(Number(data.mid))||Number(data.mid)<=0) throw new Error(data.detail||"Conversion quote unavailable for "+symbol);
+    return Number(data.mid);
+  };
+  const convert=async(from,to)=>{
+    if(from===to)return 1;
+    try{return await fetchRate(from+to);}catch(e){
+      try{return 1/await fetchRate(to+from);}catch(e2){
+        if(from!=="USD"&&to!=="USD")return (await convert(from,"USD"))*(await convert("USD",to));
+        throw new Error("Live "+from+" to "+to+" conversion is unavailable. Check market-data access or select another account currency.");
+      }
+    }
+  };
+  try {
+    const conversionRate=await convert(quoteCurrency,accountCurrency);
+    let stopValuePerUnit,contractUnits,unitName;
+    if(isGold||isBitcoin){
+      stopValuePerUnit=stopDistance*conversionRate;
+      contractUnits=isGold?100:1;
+      unitName=isGold?"troy ounces of gold":"BTC";
+    } else {
+      const pipSize=instrument.endsWith("JPY")?0.01:0.0001;
+      stopValuePerUnit=stopDistance*pipSize*conversionRate;
+      contractUnits=100000;
+      unitName="base-currency units";
+    }
+    if(!Number.isFinite(stopValuePerUnit)||stopValuePerUnit<=0)throw new Error("Unable to calculate stop-loss value.");
+    const units=riskMoney/stopValuePerUnit, lots=units/contractUnits;
+    if(!Number.isFinite(units)||!Number.isFinite(lots)||units<=0)throw new Error("Calculated position size is invalid.");
+    const moneyFmt=new Intl.NumberFormat(undefined,{style:"currency",currency:accountCurrency,maximumFractionDigits:2});
+    const decimals=isBitcoin?6:isGold?3:0;
+    result.innerHTML=
+      '<div class="analysis-line"><strong>Instrument:</strong> '+instrument+' · <strong>Account:</strong> '+accountCurrency+'</div>'+
+      '<div class="analysis-line"><strong>Money at risk:</strong> '+moneyFmt.format(riskMoney)+'</div>'+
+      '<div class="analysis-line"><strong>Position units:</strong> '+units.toLocaleString(undefined,{maximumFractionDigits:decimals})+' '+unitName+'</div>'+
+      '<div class="analysis-line"><strong>Position sizing:</strong> '+lots.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:4})+' standard lots</div>'+
+      '<div class="analysis-line"><strong>Stop loss:</strong> '+stopDistance+' '+unitLabel+'</div>'+
+      '<div class="analysis-line"><strong>Risk:</strong> '+riskPercent+'% of '+moneyFmt.format(balance)+'</div>'+
+      '<div class="analysis-line"><strong>Conversion:</strong> 1 '+quoteCurrency+' = '+conversionRate.toLocaleString(undefined,{maximumFractionDigits:6})+' '+accountCurrency+'</div>';
+  } catch(error){result.textContent="Unable to calculate: "+error.message;}
 }
+document.getElementById("sizeInstrument").addEventListener("change",()=>{
+  const s=document.getElementById("sizeInstrument").value;
+  document.getElementById("stopUnitLabel").textContent=(s==="XAUUSD"||s==="BTCUSD")?"(price units, e.g. 2.50)":"(pips)";
+});
 </script>
   <script>
 const API_BASE_URL = "https://pip-dominion-ai-backend.onrender.com";
