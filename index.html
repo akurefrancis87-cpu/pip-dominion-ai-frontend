@@ -952,6 +952,7 @@ function applySymbolPriceFormat() {
 
 let drawingTool = "cursor";
 let drawings = [];
+let smcStructureMap = null;
 let selectedDrawingIndex = -1;
 let drawingDrag = null;
 let drawingPointerAction = null;
@@ -1202,6 +1203,33 @@ function renderDrawings() {
       label.textContent=item.text;
     }
   };
+  // Render market-structure evidence separately from user drawings.
+  if (smcStructureMap) {
+    (smcStructureMap.swing_points || []).slice(-8).forEach(point => {
+      const x=xFor(point.time), y=yFor(point.price);
+      if (x==null || y==null) return;
+      add("circle",{cx:x,cy:y,r:3.5,fill:point.kind==="high"?"#d97706":"#0d9488",stroke:"#ffffff","stroke-width":1.2});
+      const tag=add("text",{x:x+4,y:y+(point.kind==="high"?-7:14),fill:point.kind==="high"?"#d97706":"#0d9488","font-size":10,"font-weight":"700","paint-order":"stroke",stroke:"#ffffff","stroke-width":3});
+      tag.textContent=point.kind==="high"?"SH":"SL";
+    });
+    (smcStructureMap.events || []).slice(-5).forEach(event => {
+      const x1=xFor(event.pivot_time), x2=xFor(event.break_time), y=yFor(event.level);
+      if (x1==null || x2==null || y==null) return;
+      const bullish=event.direction==="bullish";
+      const color=bullish?"#0d9488":"#dc5252";
+      add("line",{x1,y1:y,x2,y2:y,stroke:color,"stroke-width":1.8,"stroke-dasharray":"5 4",opacity:0.9});
+      const label=add("text",{x:Math.max(4,Math.min(width-95,x2+5)),y:y-7,fill:color,"font-size":10,"font-weight":"700","paint-order":"stroke",stroke:"#ffffff","stroke-width":3});
+      label.textContent=event.type;
+    });
+    (smcStructureMap.watch_levels || []).forEach(level => {
+      const y=yFor(level.level);
+      if (y==null) return;
+      const color=level.kind==="high"?"#d97706":"#0d9488";
+      add("line",{x1:0,y1:y,x2:width,y2:y,stroke:color,"stroke-width":1.2,"stroke-dasharray":"3 5",opacity:0.7});
+      const label=add("text",{x:width-118,y:y-5,fill:color,"font-size":10,"font-weight":"700","paint-order":"stroke",stroke:"#ffffff","stroke-width":3});
+      label.textContent=(level.kind==="high"?"WATCH HIGH ":"WATCH LOW ")+level.level;
+    });
+  }
   drawings.forEach((item,index)=>draw(item,false,index));
   if(drawingStart && drawingPreview) draw({type:drawingTool,a:drawingStart,b:drawingPreview},true);
 }
@@ -1450,66 +1478,62 @@ function speakDominionAnalysis() {
   window.speechSynthesis.speak(utterance);
 }
 function buildDominionSMCLesson(result, setup) {
-  const instrument = result.symbol || currentInstrument().symbol;
-  const interval = result.interval || selectedInterval;
-  const direction = String(result.direction || "unclear");
-  const structure = String(result.structure || "not confirmed");
-  const liquidity = String(result.liquidity || "not confirmed");
-  const structureLower = structure.toLowerCase();
-  const liquidityLower = liquidity.toLowerCase();
-  const bullish = direction.toLowerCase() === "bullish";
-  const bearish = direction.toLowerCase() === "bearish";
-  const parts = [
-    "Pip Dominion SMC mentor. Let us read the market, not just the signal.",
-    instrument + " on the " + interval + " timeframe.",
-    "First, the directional context is " + direction + ". This is a short-term reading of the available candles, not proof that price must continue in that direction.",
-    "The structure reading is " + structure + "."
+  const instrument=result.symbol || currentInstrument().symbol;
+  const interval=result.interval || selectedInterval;
+  const map=result.structure_map || {};
+  const events=Array.isArray(map.events)?map.events:[];
+  const watches=Array.isArray(map.watch_levels)?map.watch_levels:[];
+  const latest=events.length?events[events.length-1]:null;
+  const trend=map.trend_state || "unknown";
+  const parts=[
+    "Dominion Voice AI. Let us read the actual price action on "+instrument+" "+interval+".",
+    "The latest price in this analysis is "+result.latest_price+". I am checking confirmed swing points, candle closes and the levels price is testing. The chart marks show swing highs as S H, swing lows as S L, previous structure breaks, and levels currently being watched."
   ];
-
-  if (structureLower.includes("bos bullish")) {
-    parts.push("A bullish break of structure means price has pushed above a recent swing high. In SMC, that can show buyers are gaining control because price has taken a prior structural high. A break is stronger when it is followed by displacement and then a controlled pullback. Do not buy simply because the candle broke the high; avoid chasing an extended candle.");
-  } else if (structureLower.includes("bos bearish")) {
-    parts.push("A bearish break of structure means price has pushed below a recent swing low. This can show sellers are gaining control because price has taken a prior structural low. Look for decisive bearish displacement and a retracement before considering an entry. Do not sell after price has already travelled too far.");
-  } else if (structureLower.includes("choch")) {
-    parts.push("A change of character is an early warning that the previous order flow may be weakening. It is not automatic confirmation of a full reversal. Wait for follow-through, a clearer break of structure, and a retest before treating the new direction as established.");
+  if(events.length){
+    parts.push("Looking back through the recent structure, I found "+events.length+" confirmed break events in the available candle history.");
+    events.slice(-3).forEach((event,index)=>{
+      parts.push("Structure event "+(index+1)+": "+event.type+" around price "+event.level+". The break was registered at "+new Date(Number(event.break_time)*1000).toLocaleString()+". This is based on a candle closing beyond a confirmed swing level, not merely a wick passing through it.");
+    });
+    parts.push("The latest tracked structure state is "+trend+". Remember, this describes the sequence detected in the selected timeframe; it does not guarantee the next move.");
   } else {
-    parts.push("There is no confirmed break of structure in this reading. That means directional control is not clearly established by the current structural test. In this condition, reduce trade frequency and wait for price to take a meaningful swing high or low and show follow-through.");
+    parts.push("I cannot confirm a structure break from the confirmed swing points in the candles currently loaded. That does not mean there was never a break on a different timeframe or outside this loaded history. Check the higher timeframe and the wider chart before deciding that structure is ranging.");
   }
-
-  parts.push("Liquidity reading: " + liquidity + ".");
-  if (liquidityLower.includes("buy-side")) {
-    parts.push("A possible buy-side liquidity sweep means price traded above a recent high but closed back below that level. Stops and breakout orders may have been triggered above the high, then price failed to hold there. This can create a bearish clue, but one candle alone does not prove institutional manipulation or guarantee a reversal. Wait for bearish displacement or a structural shift, then look for a retracement.");
-  } else if (liquidityLower.includes("sell-side")) {
-    parts.push("A possible sell-side liquidity sweep means price traded below a recent low but closed back above it. Stops below the low may have been triggered, while price reclaimed the level. This can create a bullish clue, but it is not confirmation by itself. Wait for bullish displacement or a structural shift, then look for a retracement.");
-  } else {
-    parts.push("No recent liquidity sweep was detected by the current rule set. Do not invent a liquidity grab. Mark obvious swing highs and lows, observe where price may seek resting orders, and wait for an actual sweep and reaction before building that narrative.");
-  }
-
-  if (setup) {
-    const setupType = String(setup.entry_type || "selected zone");
-    const type = setupType.toLowerCase();
-    parts.push("The engine has identified a potential " + setup.direction + " setup at a " + setupType + ". The reason this area matters depends on what created it.");
-    if (type.includes("order block")) {
-      parts.push("An order block is treated in SMC as the last opposing candle or candle area before a strong move that breaks a relevant price level. The idea is that price may revisit that origin area as orders are rebalanced. It is not automatically valid just because it is the last opposite-coloured candle. Look for a clear impulsive departure, structural significance, and a reaction when price returns.");
-    } else if (type.includes("fair value gap")) {
-      parts.push("A fair value gap is a three-candle imbalance where price moved quickly and left limited overlap between the first and third candle. Traders watch it because price can revisit an inefficient move, but not every gap fills and not every fill reverses. Prefer a gap aligned with the higher-timeframe draw on liquidity and supported by displacement and structure.");
-    } else if (type.includes("demand")) {
-      parts.push("A demand zone is an area where buying previously appeared strong enough to push price away. The SMC idea is that buyers may defend the area if price returns. A zone is only a location of interest, not a buy signal by itself. Watch whether price slows, rejects, reclaims a minor high, or forms bullish displacement inside or after the retest.");
-    } else if (type.includes("supply")) {
-      parts.push("A supply zone is an area where selling previously appeared strong enough to push price lower. Sellers may respond if price revisits it, but the zone can fail. Watch for rejection, bearish displacement, or a break of a nearby minor low before considering a short.");
+  watches.forEach(level=>{
+    if(level.wick_tested && !level.close_confirmed){
+      parts.push("Price has wicked through the "+level.kind+" swing level at "+level.level+" but has not closed beyond it. Treat this as a test or possible liquidity run, not a confirmed break. Watch how the candle closes and whether displacement follows.");
+    } else if(level.near){
+      parts.push("Price is approaching the "+level.kind+" swing level at "+level.level+". This is a decision area. A clean close beyond it may confirm a break; rejection back into the range may instead signal failure. Do not predict the outcome before the candle closes.");
+    } else {
+      parts.push("The unbroken "+level.kind+" swing reference is at "+level.level+". Keep it on the chart as a possible liquidity objective or reaction level.");
     }
-    parts.push("Potential entry level: " + setup.entry + ". The proposed invalidation level is " + setup.stop_loss + ". First target: " + setup.take_profit_1 + ". Second target: " + setup.take_profit_2 + ".");
-    parts.push("What should a disciplined trader do now? First, check the higher timeframe and identify the next obvious liquidity target. Second, let price return to the marked zone; do not chase it. Third, on the execution timeframe, wait for confirmation such as a rejection, displacement, or a minor break of structure in the trade direction. Fourth, only enter if the stop can sit beyond genuine invalidation and the potential reward justifies the risk. If confirmation does not appear, skip the trade.");
-    parts.push("Manage risk before entry. Choose position size from the stop distance and a fixed small risk budget. Never widen the stop to avoid taking a loss. Consider protecting the position or taking partial profit at planned levels, and do not move the target emotionally. If price closes decisively through the zone and invalidates the idea, stand aside.");
-    parts.push("This is a rule-based potential setup, not proof of institutional orders and not a guaranteed signal. The current engine uses candle structure and zone rules; it does not verify order flow, volume at price, or actual bank positioning.");
-  } else {
-    parts.push("There is no qualifying setup right now. A professional response to no setup is not to force a trade. Wait for price to reach a meaningful premium or discount area, interact with a clear liquidity level, and show displacement or a structural shift. Then wait for a retracement into a valid order block, fair value gap, supply, or demand area. If those pieces do not align, stay flat. Protecting capital is also a trading decision.");
+  });
+  if(latest){
+    if(latest.type.toLowerCase().includes("choch")){
+      parts.push("The latest event is a change of character. Think of it as evidence that the previous directional sequence may be changing, not proof of a full reversal. A beginner should wait for follow-through, a fresh break in the new direction, or a retest that holds before taking risk.");
+    } else {
+      parts.push("The latest event is a break of structure in the direction of "+latest.direction+" order flow. A disciplined trader does not have to enter on the breakout candle. Often the safer plan is to wait for a pullback toward a meaningful imbalance or origin zone, then assess whether price respects it.");
+    }
   }
 
-  parts.push("SMC discipline reminder: location first, liquidity context second, confirmation third, risk calculation before execution. Never treat a zone or a single candle pattern as a reason to enter blindly.");
+  if(setup){
+    const kind=String(setup.entry_type || "price zone");
+    const direction=String(setup.direction || "potential");
+    const aligned=(direction==="BUY" && trend==="bullish") || (direction==="SELL" && trend==="bearish");
+    parts.push("The current rule-based scan has selected a potential "+direction+" area, described as "+kind+", between "+(setup.zone_low ?? "unavailable")+" and "+(setup.zone_high ?? "unavailable")+". The proposed entry is "+setup.entry+" and the invalidation level is "+setup.stop_loss+".");
+    if(aligned) parts.push("This setup direction agrees with the latest tracked swing trend. That alignment is supportive context, but it is not entry confirmation.");
+    else parts.push("Be cautious: the selected setup direction does not currently align with the latest tracked swing trend, or the trend is not established. Treat this as lower-quality context and demand stronger confirmation.");
+    const lower=kind.toLowerCase();
+    if(lower.includes("order block")) parts.push("The order-block idea is that this area preceded a meaningful move. Check whether the departure actually displaced price and broke structure, and whether price reacts on its return. A candle of the opposite colour alone is not enough.");
+    else if(lower.includes("fair value gap")) parts.push("The fair-value-gap idea is an imbalance left by a fast move. Price may rebalance part of it, but gaps can remain open or fail. Look for the gap to agree with the structural direction and for a reaction after price returns.");
+    else if(lower.includes("demand")) parts.push("The demand-zone idea is a previous area of buying response. It is only a location to watch. Wait for buyers to demonstrate control through rejection, displacement or a minor structure break.");
+    else if(lower.includes("supply")) parts.push("The supply-zone idea is a previous area of selling response. It is only a location to watch. Wait for sellers to demonstrate control through rejection, displacement or a minor structure break.");
+    parts.push("The planned targets are "+setup.take_profit_1+" and "+setup.take_profit_2+". Before entering, identify the next opposing liquidity area, calculate position size from the stop distance, and make sure the reward justifies the risk. Never widen a stop to rescue a losing trade and never chase price after it has left the zone.");
+  } else {
+    parts.push("The scan has not selected a qualifying entry area. Do not force a trade. Let price reach a meaningful level, observe whether it sweeps liquidity or breaks structure, then wait for displacement and a retracement. If the evidence is mixed, staying out is a valid decision.");
+  }
+  parts.push("One important limitation: these marks are generated from confirmed swing-pivot and candle-close rules on the loaded timeframe. They are a visual aid, not a human analyst's full chart interpretation. Compare them with your own chart reading and higher-timeframe context.");
   return parts.join(" ");
 }
-
 function updateDominionVoiceFromAnalysis(result, setup) {
   const instrument = result.symbol || currentInstrument().symbol;
   const interval = result.interval || selectedInterval;
@@ -1606,6 +1630,8 @@ async function analyseCurrentMarket(showLoading = true) {
         currentInstrument().symbol !== instrument.symbol || selectedInterval !== result.interval) return;
     if (!response.ok) throw new Error(result.detail || "Analysis request failed.");
     const setup = result.setup;
+    smcStructureMap = result.structure_map || null;
+    renderDrawings();
     analysisResult.innerHTML =
       '<div class="analysis-line"><strong>Instrument:</strong> ' + result.symbol + ' · ' + result.interval + '</div>' +
       '<div class="analysis-line"><strong>Market direction:</strong> ' + result.direction + '</div>' +
