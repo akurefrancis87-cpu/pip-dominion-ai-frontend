@@ -403,7 +403,7 @@ body.dark .quote-values .ask { color:#40c99a; }
           <p class="small">PNG, JPG, WEBP or GIF · Maximum 8 MB</p>
           <input id="chartImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="max-width:100%;margin:8px auto">
           <div id="chartImageName" class="small">No chart selected yet.</div>
-          <img id="chartImagePreview" alt="Selected chart preview" style="display:none;max-width:100%;max-height:360px;object-fit:contain;margin:14px auto 0;border-radius:8px">
+          <div id="chartImagePreviewFrame" style="display:none;width:100%;margin:16px auto 0;padding:8px;background:var(--panel);border:1px solid var(--border);border-radius:10px;min-height:280px;align-items:center;justify-content:center"><img id="chartImagePreview" alt="Selected MT4 / MT5 chart preview" style="display:block;width:100%;height:auto;max-height:65vh;min-height:260px;object-fit:contain;border-radius:6px"></div>
         </div>
         <button class="action-btn full" type="button" id="uploadAnalyzeButton">Analyse Uploaded Chart</button>
         <div class="notice" id="uploadAnalysisStatus" aria-live="polite">Upload a chart screenshot, then press Analyse Uploaded Chart.</div>
@@ -1312,13 +1312,12 @@ document.getElementById("analyzeMarketButton").addEventListener("click", () => a
 
 const chartImageInput = document.getElementById("chartImageInput");
 const chartImagePreview = document.getElementById("chartImagePreview");
+const chartImagePreviewFrame = document.getElementById("chartImagePreviewFrame");
 const chartImageName = document.getElementById("chartImageName");
-let selectedChartImageUrl = null;
 chartImageInput.addEventListener("change", () => {
   const file = chartImageInput.files && chartImageInput.files[0];
-  if (selectedChartImageUrl) URL.revokeObjectURL(selectedChartImageUrl);
-  selectedChartImageUrl = null;
-  chartImagePreview.style.display = "none";
+  chartImagePreview.removeAttribute("src");
+  chartImagePreviewFrame.style.display = "none";
   if (!file) { chartImageName.textContent = "No chart selected yet."; return; }
   if (!["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)) {
     chartImageInput.value = "";
@@ -1331,9 +1330,17 @@ chartImageInput.addEventListener("change", () => {
     return;
   }
   chartImageName.textContent = file.name + " · " + (file.size/1024/1024).toFixed(2) + " MB";
-  selectedChartImageUrl = URL.createObjectURL(file);
-  chartImagePreview.src = selectedChartImageUrl;
-  chartImagePreview.style.display = "block";
+  const reader = new FileReader();
+  reader.onload = () => {
+    chartImagePreview.onload = () => { chartImagePreviewFrame.style.display = "flex"; };
+    chartImagePreview.onerror = () => {
+      chartImagePreviewFrame.style.display = "none";
+      chartImageName.textContent = file.name + " · Preview could not be displayed. Please choose another image format.";
+    };
+    chartImagePreview.src = reader.result;
+  };
+  reader.onerror = () => { chartImageName.textContent = "Could not read this image. Please select it again."; };
+  reader.readAsDataURL(file);
 });
 function analysisEscape(value) {
   return String(value ?? "Not provided").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -1385,7 +1392,11 @@ document.getElementById("uploadAnalyzeButton").addEventListener("click", async (
     renderUploadedAnalysis(data);
     status.textContent = "Chart analysis completed. Review the entry and exit levels before placing any trade.";
   } catch(error) {
-    status.textContent = "Unable to analyse chart: "+error.message;
+    if (error instanceof TypeError && /fetch/i.test(error.message)) {
+      status.textContent = "Could not reach the Pip Dominion AI backend. The upload is selected, but the browser received no response. Please retry once; if it happens again, check the Render service logs for this request.";
+    } else {
+      status.textContent = "Unable to analyse chart: "+error.message;
+    }
   } finally {
     button.disabled = false;
     button.textContent = "Analyse Uploaded Chart";
