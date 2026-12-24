@@ -390,13 +390,25 @@ body.dark .quote-values .ask { color:#40c99a; }
 
     <section class="page" id="analysis">
       <div class="card">
-        <div class="card-heading"><h2>AI Market Analysis</h2><span class="small">Choose an instrument and timeframe on the Dashboard</span></div>
-        <div class="analysis-box">
-          Pip Dominion AI will analyse market structure, order blocks, fair value gaps, supply and demand zones, and relevant price action.
-          <br><br>
-          The analysis service must be connected before trade recommendations can be generated.
+        <div class="card-heading"><h2>Pip Dominion AI Chart Analyzer</h2><span class="small">MT4 / MT5 screenshot analysis</span></div>
+        <p class="small">Upload a clear screenshot of your trading chart. Any instrument and timeframe are supported when visible on the screenshot.</p>
+        <div class="trade-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+          <div class="trade-item"><label for="chartPlatform">Trading platform</label><select id="chartPlatform"><option>MT5</option><option>MT4</option></select></div>
+          <div class="trade-item"><label for="uploadSymbol">Instrument / pair (optional)</label><input id="uploadSymbol" type="text" maxlength="24" placeholder="e.g. XAUUSD, EURUSD, BTCUSD"></div>
+          <div class="trade-item"><label for="uploadTimeframe">Chart timeframe</label><select id="uploadTimeframe"><option value="">Auto-detect from chart</option><option>M1</option><option>M2</option><option>M3</option><option>M5</option><option>M10</option><option>M15</option><option>M20</option><option>M30</option><option>H1</option><option>H2</option><option>H4</option><option>H6</option><option>H8</option><option>H12</option><option>D1</option><option>W1</option><option>MN1</option></select></div>
         </div>
-        <div class="notice">Never treat an unverified setup as a live trading signal. Always review risk before placing a trade.</div>
+        <div id="chartUploadDrop" style="border:2px dashed var(--border);border-radius:12px;padding:24px;text-align:center;margin-top:14px;background:var(--bg)">
+          <div style="font-size:28px;margin-bottom:8px">↥</div>
+          <strong>Upload your MT4 / MT5 chart screenshot</strong>
+          <p class="small">PNG, JPG, WEBP or GIF · Maximum 8 MB</p>
+          <input id="chartImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="max-width:100%;margin:8px auto">
+          <div id="chartImageName" class="small">No chart selected yet.</div>
+          <img id="chartImagePreview" alt="Selected chart preview" style="display:none;max-width:100%;max-height:360px;object-fit:contain;margin:14px auto 0;border-radius:8px">
+        </div>
+        <button class="action-btn full" type="button" id="uploadAnalyzeButton">Analyse Uploaded Chart</button>
+        <div class="notice" id="uploadAnalysisStatus" aria-live="polite">Upload a chart screenshot, then press Analyse Uploaded Chart.</div>
+        <div id="uploadedAnalysisResult" class="analysis-box" style="margin-top:14px;display:none"></div>
+        <div class="notice">The AI will return NO TRADE when the screenshot does not show a sufficiently clear setup. Any win-rate percentage is a heuristic estimate only—not a verified or backtested probability. Always confirm prices on your broker chart.</div>
       </div>
     </section>
 
@@ -1297,6 +1309,89 @@ async function analyseCurrentMarket(showLoading = true) {
   }
 }
 document.getElementById("analyzeMarketButton").addEventListener("click", () => analyseCurrentMarket(true));
+
+const chartImageInput = document.getElementById("chartImageInput");
+const chartImagePreview = document.getElementById("chartImagePreview");
+const chartImageName = document.getElementById("chartImageName");
+let selectedChartImageUrl = null;
+chartImageInput.addEventListener("change", () => {
+  const file = chartImageInput.files && chartImageInput.files[0];
+  if (selectedChartImageUrl) URL.revokeObjectURL(selectedChartImageUrl);
+  selectedChartImageUrl = null;
+  chartImagePreview.style.display = "none";
+  if (!file) { chartImageName.textContent = "No chart selected yet."; return; }
+  if (!["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)) {
+    chartImageInput.value = "";
+    chartImageName.textContent = "Unsupported image. Choose PNG, JPG, WEBP or GIF.";
+    return;
+  }
+  if (file.size > 8*1024*1024) {
+    chartImageInput.value = "";
+    chartImageName.textContent = "Image is larger than 8 MB. Please choose a smaller screenshot.";
+    return;
+  }
+  chartImageName.textContent = file.name + " · " + (file.size/1024/1024).toFixed(2) + " MB";
+  selectedChartImageUrl = URL.createObjectURL(file);
+  chartImagePreview.src = selectedChartImageUrl;
+  chartImagePreview.style.display = "block";
+});
+function analysisEscape(value) {
+  return String(value ?? "Not provided").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function renderUploadedAnalysis(data) {
+  const resultBox = document.getElementById("uploadedAnalysisResult");
+  const decision = data.decision || "NO TRADE";
+  const reasons = Array.isArray(data.reason) ? data.reason : [data.reason || "No clear reason supplied."];
+  const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+  const row = (label,value) => '<div class="analysis-line"><strong>'+label+':</strong> '+analysisEscape(value)+'</div>';
+  resultBox.innerHTML =
+    '<div style="font-size:17px;font-weight:800;margin-bottom:10px">Analysis result · '+analysisEscape(decision)+'</div>'+
+    row("Instrument / timeframe",(data.instrument||"Unknown")+" · "+(data.timeframe||"Unknown"))+
+    row("Entry method",data.entry_method)+
+    row("Entry",data.entry)+row("Stop loss",data.stop_loss)+
+    row("Take profit 1 (approx. 1:2)",data.take_profit_1)+
+    row("Take profit 2 (approx. 1:3)",data.take_profit_2)+
+    row("Take profit 3 (approx. 1:4)",data.take_profit_3)+
+    row("Risk / reward",data.risk_reward)+
+    row("Estimated win rate",data.estimated_win_rate===null||data.estimated_win_rate===undefined?"Not reliably measurable from one screenshot":data.estimated_win_rate)+
+    row("Setup confidence",data.confidence)+
+    row("Market structure",data.market_structure)+
+    row("Liquidity",data.liquidity_context)+
+    row("Invalidation",data.invalidation)+
+    '<div class="analysis-line"><strong>Why this trade?</strong><ul>'+reasons.map(x=>'<li>'+analysisEscape(x)+'</li>').join("")+'</ul></div>'+
+    (warnings.length?'<div class="analysis-line"><strong>Warnings / limitations</strong><ul>'+warnings.map(x=>'<li>'+analysisEscape(x)+'</li>').join("")+'</ul></div>':"")+
+    '<div style="font-size:11px;margin-top:10px">'+analysisEscape(data.disclaimer||"Screenshot-based analysis only. Verify all levels before trading.")+'</div>';
+  resultBox.style.display = "block";
+}
+document.getElementById("uploadAnalyzeButton").addEventListener("click", async () => {
+  const file = chartImageInput.files && chartImageInput.files[0];
+  const status = document.getElementById("uploadAnalysisStatus");
+  const resultBox = document.getElementById("uploadedAnalysisResult");
+  if (!file) { status.textContent = "Please select a chart screenshot first."; return; }
+  const button = document.getElementById("uploadAnalyzeButton");
+  button.disabled = true;
+  button.textContent = "Analysing chart…";
+  status.textContent = "Pip Dominion AI is reading the chart and checking the visible setup. This may take a little time.";
+  resultBox.style.display = "none";
+  const form = new FormData();
+  form.append("chart",file);
+  form.append("symbol",document.getElementById("uploadSymbol").value.trim());
+  form.append("timeframe",document.getElementById("uploadTimeframe").value);
+  form.append("platform",document.getElementById("chartPlatform").value);
+  try {
+    const response = await fetch(API_BASE_URL+"/api/ai/analyze-chart",{method:"POST",body:form});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Chart analysis failed.");
+    renderUploadedAnalysis(data);
+    status.textContent = "Chart analysis completed. Review the entry and exit levels before placing any trade.";
+  } catch(error) {
+    status.textContent = "Unable to analyse chart: "+error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Analyse Uploaded Chart";
+  }
+});
+
 
 
 const JOURNAL_STORAGE_KEY = "pipDominionTradeJournalV1";
