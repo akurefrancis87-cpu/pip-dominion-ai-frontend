@@ -423,8 +423,34 @@ body.dark .quote-values .ask { color:#40c99a; }
 
     <section class="page" id="journal">
       <div class="card">
-        <div class="card-heading"><h2>Trading Journal</h2><span class="small">Performance workspace</span></div>
-        <div class="analysis-box">Your saved analyses and trade history will appear here once journal storage is connected.</div>
+        <div class="card-heading"><h2>Trading Journal</h2><span class="small">Record and review every trade</span></div>
+        <p class="small">Add a completed trade below. Your journal is saved in this browser and remains available after refreshing this page.</p>
+        <form id="journalForm">
+          <div class="trade-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+            <div class="trade-item"><label for="journalDate">Trade date</label><input id="journalDate" type="date" required></div>
+            <div class="trade-item"><label for="journalInstrument">Instrument</label><input id="journalInstrument" type="text" placeholder="e.g. XAUUSD" required maxlength="20></div>
+            <div class="trade-item"><label for="journalDirection">Direction</label><select id="journalDirection"><option>BUY</option><option>SELL</option></select></div>
+            <div class="trade-item"><label for="journalEntry">Entry price</label><input id="journalEntry" type="number" step="any" required></div>
+            <div class="trade-item"><label for="journalExit">Exit price</label><input id="journalExit" type="number" step="any" required></div>
+            <div class="trade-item"><label for="journalStop">Stop loss</label><input id="journalStop" type="number" step="any"></div>
+            <div class="trade-item"><label for="journalTarget">Take profit</label><input id="journalTarget" type="number" step="any"></div>
+            <div class="trade-item"><label for="journalLots">Lot size / quantity</label><input id="journalLots" type="number" min="0" step="any" placeholder="Optional"></div>
+            <div class="trade-item"><label for="journalResult">Outcome</label><select id="journalResult"><option value="Win">Win</option><option value="Loss">Loss</option><option value="Breakeven">Breakeven</option></select></div>
+            <div class="trade-item"><label for="journalPnL">Profit / loss (account currency)</label><input id="journalPnL" type="number" step="any" required placeholder="e.g. 25 or -10"></div>
+          </div>
+          <div class="trade-item" style="margin-top:12px"><label for="journalNotes">Setup / notes</label><textarea id="journalNotes" rows="3" placeholder="Why did you take this trade? Market condition, OB/FVG, execution notes…"></textarea></div>
+          <button class="action-btn" type="submit" id="journalSaveButton">Save trade</button>
+          <button class="theme-btn" type="button" id="journalCancelEdit" style="display:none">Cancel edit</button>
+        </form>
+        <div class="notice" id="journalMessage" aria-live="polite">Your saved trades will appear below.</div>
+      </div>
+      <div class="card">
+        <div class="card-heading"><h2>Performance overview</h2><button class="theme-btn" type="button" id="journalExport">Export CSV</button></div>
+        <div id="journalStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px"></div>
+      </div>
+      <div class="card">
+        <div class="card-heading"><h2>Trade history</h2><button class="theme-btn" type="button" id="journalClear">Clear journal</button></div>
+        <div id="journalHistory" style="overflow-x:auto"><p class="small">No trades recorded yet.</p></div>
       </div>
     </section>
 
@@ -1271,6 +1297,119 @@ async function analyseCurrentMarket(showLoading = true) {
   }
 }
 document.getElementById("analyzeMarketButton").addEventListener("click", () => analyseCurrentMarket(true));
+
+
+const JOURNAL_STORAGE_KEY = "pipDominionTradeJournalV1";
+let journalTrades = [];
+let journalEditingId = null;
+function loadJournalTrades() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(JOURNAL_STORAGE_KEY) || "[]");
+    journalTrades = Array.isArray(saved) ? saved.filter(t => t && t.id && t.instrument) : [];
+  } catch (error) { journalTrades = []; }
+  renderJournal();
+}
+function persistJournalTrades() {
+  try {
+    localStorage.setItem(JOURNAL_STORAGE_KEY, JSON.stringify(journalTrades));
+    return true;
+  } catch (error) {
+    document.getElementById("journalMessage").textContent = "Could not save journal data in this browser. Check available browser storage.";
+    return false;
+  }
+}
+function journalEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function renderJournal() {
+  const stats = document.getElementById("journalStats");
+  const history = document.getElementById("journalHistory");
+  if (!stats || !history) return;
+  const total = journalTrades.length;
+  const wins = journalTrades.filter(t => t.outcome === "Win").length;
+  const losses = journalTrades.filter(t => t.outcome === "Loss").length;
+  const pnl = journalTrades.reduce((sum,t) => sum + Number(t.pnl || 0), 0);
+  const winRate = total ? (wins / total * 100) : 0;
+  const stat = (label,value) => '<div class="notice"><div class="small">'+label+'</div><strong>'+value+'</strong></div>';
+  stats.innerHTML = stat("Total trades",total)+stat("Wins",wins)+stat("Losses",losses)+stat("Win rate",winRate.toFixed(1)+"%")+stat("Net P/L",pnl.toFixed(2));
+  if (!total) { history.innerHTML = '<p class="small">No trades recorded yet. Use the form above to add your first trade.</p>'; return; }
+  const rows = [...journalTrades].sort((a,b) => (b.date||"").localeCompare(a.date||"") || b.createdAt-a.createdAt);
+  history.innerHTML = '<table style="width:100%;border-collapse:collapse;min-width:900px"><thead><tr><th>Date</th><th>Instrument</th><th>Side</th><th>Entry</th><th>Exit</th><th>Outcome</th><th>P/L</th><th>Notes</th><th>Actions</th></tr></thead><tbody>'+
+    rows.map(t => '<tr><td>'+journalEscape(t.date)+'</td><td>'+journalEscape(t.instrument)+'</td><td>'+journalEscape(t.direction)+'</td><td>'+journalEscape(t.entry)+'</td><td>'+journalEscape(t.exit)+'</td><td>'+journalEscape(t.outcome)+'</td><td>'+Number(t.pnl).toFixed(2)+'</td><td>'+journalEscape(t.notes||"")+'</td><td><button type="button" class="theme-btn" data-journal-edit="'+journalEscape(t.id)+'">Edit</button> <button type="button" class="theme-btn" data-journal-delete="'+journalEscape(t.id)+'">Delete</button></td></tr>').join("")+
+    '</tbody></table>';
+}
+document.getElementById("journalDate").value = new Date().toISOString().slice(0,10);
+document.getElementById("journalForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const value = id => document.getElementById(id).value.trim();
+  const trade = {
+    id: journalEditingId || (Date.now().toString(36)+Math.random().toString(36).slice(2,8)),
+    date:value("journalDate"), instrument:value("journalInstrument").toUpperCase(),
+    direction:value("journalDirection"), entry:Number(value("journalEntry")), exit:Number(value("journalExit")),
+    stop:value("journalStop"), target:value("journalTarget"), lots:value("journalLots"),
+    outcome:value("journalResult"), pnl:Number(value("journalPnL")), notes:value("journalNotes"),
+    createdAt:Date.now()
+  };
+  if (!trade.date || !trade.instrument || !Number.isFinite(trade.entry) || !Number.isFinite(trade.exit) || !Number.isFinite(trade.pnl)) {
+    document.getElementById("journalMessage").textContent = "Please enter a date, instrument, valid entry and exit prices, and profit/loss.";
+    return;
+  }
+  if (journalEditingId) {
+    const index = journalTrades.findIndex(t => t.id === journalEditingId);
+    if (index >= 0) journalTrades[index] = {...journalTrades[index],...trade,createdAt:journalTrades[index].createdAt};
+  } else journalTrades.push(trade);
+  if (!persistJournalTrades()) return;
+  journalEditingId = null;
+  event.target.reset();
+  document.getElementById("journalDate").value = new Date().toISOString().slice(0,10);
+  document.getElementById("journalSaveButton").textContent = "Save trade";
+  document.getElementById("journalCancelEdit").style.display = "none";
+  document.getElementById("journalMessage").textContent = "Trade saved successfully.";
+  renderJournal();
+});
+document.getElementById("journalHistory").addEventListener("click", event => {
+  const editButton = event.target.closest("[data-journal-edit]");
+  const deleteButton = event.target.closest("[data-journal-delete]");
+  if (editButton) {
+    const trade = journalTrades.find(t => t.id === editButton.dataset.journalEdit);
+    if (!trade) return;
+    journalEditingId = trade.id;
+    const fields = {journalDate:trade.date,journalInstrument:trade.instrument,journalDirection:trade.direction,journalEntry:trade.entry,journalExit:trade.exit,journalStop:trade.stop,journalTarget:trade.target,journalLots:trade.lots,journalResult:trade.outcome,journalPnL:trade.pnl,journalNotes:trade.notes};
+    Object.entries(fields).forEach(([id,v]) => document.getElementById(id).value = v ?? "");
+    document.getElementById("journalSaveButton").textContent = "Update trade";
+    document.getElementById("journalCancelEdit").style.display = "inline-block";
+    document.getElementById("journalMessage").textContent = "Editing selected trade.";
+    document.getElementById("journalForm").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  if (deleteButton) {
+    const id = deleteButton.dataset.journalDelete;
+    if (!confirm("Delete this trade from your journal?")) return;
+    journalTrades = journalTrades.filter(t => t.id !== id);
+    if (persistJournalTrades()) { renderJournal(); document.getElementById("journalMessage").textContent = "Trade deleted."; }
+  }
+});
+document.getElementById("journalCancelEdit").addEventListener("click", () => {
+  journalEditingId = null;
+  document.getElementById("journalForm").reset();
+  document.getElementById("journalDate").value = new Date().toISOString().slice(0,10);
+  document.getElementById("journalSaveButton").textContent = "Save trade";
+  document.getElementById("journalCancelEdit").style.display = "none";
+  document.getElementById("journalMessage").textContent = "Edit cancelled.";
+});
+document.getElementById("journalClear").addEventListener("click", () => {
+  if (!journalTrades.length || !confirm("Permanently clear all trades saved in this browser? Export a CSV first if you need a backup.")) return;
+  journalTrades = [];
+  if (persistJournalTrades()) { renderJournal(); document.getElementById("journalMessage").textContent = "Journal cleared."; }
+});
+document.getElementById("journalExport").addEventListener("click", () => {
+  if (!journalTrades.length) { document.getElementById("journalMessage").textContent = "There are no trades to export yet."; return; }
+  const columns = ["date","instrument","direction","entry","exit","stop","target","lots","outcome","pnl","notes"];
+  const csvCell = v => '"'+String(v ?? "").replace(/"/g,'""')+'"';
+  const csv = [columns.join(","),...journalTrades.map(t => columns.map(k => csvCell(t[k])).join(","))].join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const link = document.createElement("a"); link.href = url; link.download = "pip-dominion-trading-journal.csv"; link.click(); URL.revokeObjectURL(url);
+});
+loadJournalTrades();
 
 renderPairOptions("XAUUSD");
 renderWatchlists();
