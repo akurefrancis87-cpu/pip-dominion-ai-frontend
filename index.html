@@ -405,10 +405,18 @@ body.dark .quote-values .ask { color:#40c99a; }
           <div id="chartImageName" class="small">No chart selected yet.</div>
           <div id="chartImagePreviewFrame" style="display:none;width:100%;height:62vh;min-height:420px;max-height:760px;overflow:auto;margin:16px auto 0;padding:8px;background:var(--panel);border:1px solid var(--border);border-radius:10px;align-items:center;justify-content:center"><img id="chartImagePreview" alt="Selected MT4 / MT5 chart preview" style="display:block;width:100%;height:100%;min-height:0;object-fit:contain;object-position:center;border-radius:6px"></div>
         </div>
-        <button class="action-btn full" type="button" id="uploadAnalyzeButton">Analyse Uploaded Chart</button>
+        <div class="notice" style="margin-top:14px"><strong>Free manual-assisted mode</strong><br>This mode keeps your screenshot preview on this device, but does not send it to OpenAI or automatically read prices from the image. Enter the visible chart prices below and Pip Dominion will calculate the trade levels locally. OpenAI visual analysis can be re-enabled when API credits are available.</div>
+        <div class="trade-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px">
+          <div class="trade-item"><label for="freeTradeDirection">Trade direction</label><select id="freeTradeDirection"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div>
+          <div class="trade-item"><label for="freeEntryMethod">SMC entry method</label><select id="freeEntryMethod"><option>Order Block</option><option>Fair Value Gap</option><option>Supply Zone</option><option>Demand Zone</option></select></div>
+          <div class="trade-item"><label for="freeEntryPrice">Planned entry price</label><input id="freeEntryPrice" type="number" min="0" step="any" placeholder="Enter chart price"></div>
+          <div class="trade-item"><label for="freeStopPrice">Stop-loss price</label><input id="freeStopPrice" type="number" min="0" step="any" placeholder="Enter invalidation price"></div>
+        </div>
+        <div class="trade-item" style="margin-top:12px"><label for="freeMarketContext">Market structure / reason (optional)</label><textarea id="freeMarketContext" rows="3" maxlength="700" placeholder="Example: H1 bullish structure, swept sell-side liquidity, price retraced into a bullish order block."></textarea></div>
+        <button class="action-btn full" type="button" id="uploadAnalyzeButton">Calculate Trade Levels (Free Mode)</button>
         <div class="notice" id="uploadAnalysisStatus" aria-live="polite">Upload a chart screenshot, then press Analyse Uploaded Chart.</div>
         <div id="uploadedAnalysisResult" class="analysis-box" style="margin-top:14px;display:none"></div>
-        <div class="notice">The AI will return NO TRADE when the screenshot does not show a sufficiently clear setup. Any win-rate percentage is a heuristic estimate only—not a verified or backtested probability. Always confirm prices on your broker chart.</div>
+        <div class="notice">Free mode calculates target levels from the entry and stop-loss prices you enter. It does not automatically interpret the screenshot or measure win rate. Confirm the setup and prices on your broker chart.</div>
       </div>
     </section>
 
@@ -1370,39 +1378,60 @@ function renderUploadedAnalysis(data) {
     '<div style="font-size:11px;margin-top:10px">'+analysisEscape(data.disclaimer||"Screenshot-based analysis only. Verify all levels before trading.")+'</div>';
   resultBox.style.display = "block";
 }
-document.getElementById("uploadAnalyzeButton").addEventListener("click", async () => {
-  const file = chartImageInput.files && chartImageInput.files[0];
+document.getElementById("uploadAnalyzeButton").addEventListener("click", () => {
   const status = document.getElementById("uploadAnalysisStatus");
   const resultBox = document.getElementById("uploadedAnalysisResult");
-  if (!file) { status.textContent = "Please select a chart screenshot first."; return; }
-  const button = document.getElementById("uploadAnalyzeButton");
-  button.disabled = true;
-  button.textContent = "Analysing chart…";
-  status.textContent = "Pip Dominion AI is reading the chart and checking the visible setup. This may take a little time.";
-  resultBox.style.display = "none";
-  const form = new FormData();
-  form.append("chart",file);
-  form.append("symbol",document.getElementById("uploadSymbol").value.trim());
-  form.append("timeframe",document.getElementById("uploadTimeframe").value);
-  form.append("platform",document.getElementById("chartPlatform").value);
-  try {
-    const response = await fetch(API_BASE_URL+"/api/ai/analyze-chart",{method:"POST",body:form});
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.detail || "Chart analysis failed.");
-    renderUploadedAnalysis(data);
-    status.textContent = "Chart analysis completed. Review the entry and exit levels before placing any trade.";
-  } catch(error) {
-    if (error instanceof TypeError && /fetch/i.test(error.message)) {
-      status.textContent = "Could not reach the Pip Dominion AI backend. The upload is selected, but the browser received no response. Please retry once; if it happens again, check the Render service logs for this request.";
-    } else {
-      status.textContent = "Unable to analyse chart: "+error.message;
-    }
-  } finally {
-    button.disabled = false;
-    button.textContent = "Analyse Uploaded Chart";
+  const file = chartImageInput.files && chartImageInput.files[0];
+  const direction = document.getElementById("freeTradeDirection").value;
+  const method = document.getElementById("freeEntryMethod").value;
+  const entry = Number(document.getElementById("freeEntryPrice").value);
+  const stop = Number(document.getElementById("freeStopPrice").value);
+  const symbol = document.getElementById("uploadSymbol").value.trim().toUpperCase() || "Not specified";
+  const timeframe = document.getElementById("uploadTimeframe").value || "Not specified";
+  const context = document.getElementById("freeMarketContext").value.trim();
+  if (!file) { status.textContent = "Please upload your MT4 / MT5 screenshot first so you can refer to the chart while entering its prices."; return; }
+  if (!Number.isFinite(entry) || !Number.isFinite(stop) || entry <= 0 || stop <= 0) {
+    status.textContent = "Enter valid positive numbers for both the planned entry and stop-loss prices."; return;
   }
+  const risk = direction === "BUY" ? entry - stop : stop - entry;
+  if (risk <= 0) {
+    status.textContent = direction === "BUY" ? "For a BUY, the stop-loss must be below the entry price." : "For a SELL, the stop-loss must be above the entry price.";
+    return;
+  }
+  const tidy = value => Number(value.toFixed(8)).toString();
+  const target = multiple => direction === "BUY" ? entry + risk * multiple : entry - risk * multiple;
+  const result = {
+    instrument: symbol,
+    timeframe,
+    decision: direction,
+    entry_method: method,
+    entry: tidy(entry),
+    stop_loss: tidy(stop),
+    take_profit_1: tidy(target(2)),
+    take_profit_2: tidy(target(3)),
+    take_profit_3: tidy(target(4)),
+    risk_reward: "1:2 / 1:3 / 1:4",
+    estimated_win_rate: null,
+    confidence: "Not independently assessed",
+    market_structure: context || "Not supplied by user.",
+    liquidity_context: "Not automatically detected in free manual-assisted mode.",
+    invalidation: "The planned setup is invalidated if price reaches the stop-loss level.",
+    reason: [
+      "Trade direction, entry, stop-loss and SMC entry method were supplied by the user.",
+      "Take-profit levels were calculated locally from the entry-to-stop distance at 2R, 3R and 4R."
+    ],
+    warnings: [
+      "Free manual-assisted mode does not use computer vision and does not automatically interpret the uploaded screenshot.",
+      "No win-rate percentage is available. These calculated targets do not establish that the trade has an edge.",
+      "Check spread, slippage, contract specifications and the exact prices on your broker platform."
+    ],
+    provider: "Pip Dominion Free Manual-Assisted Calculator",
+    platform: document.getElementById("chartPlatform").value,
+    disclaimer: "Calculation only, not a verified trading signal or financial advice. Confirm the setup independently before placing a trade."
+  };
+  renderUploadedAnalysis(result);
+  status.textContent = "Trade levels calculated locally. Your screenshot was not sent to an external AI service.";
 });
-
 
 
 const JOURNAL_STORAGE_KEY = "pipDominionTradeJournalV1";
