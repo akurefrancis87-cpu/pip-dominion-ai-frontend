@@ -538,7 +538,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
- const client=window.supabase.createClient("https://lztktksxounxwfdlpsyn.supabase.co","sb_publishable_Bl0IA5015ElieBsO5sPrgw_8zWGSBxC");window.pipDominionSupabase=client;
+ const client=window.supabase.createClient("https://yabxscxmccsceeuapcul.supabase.co","sb_publishable_Bl0IA5015ElieBsO5sPrgw_8zWGSBxC");window.pipDominionSupabase=client;
  let mode="register";const el=id=>document.getElementById(id);const msg=t=>el("authMessage").textContent=t;
  function setMode(m){mode=m;const reg=m==="register";el("authRegisterFields").style.display=reg?"block":"none";el("authConfirmWrap").style.display=reg?"block":"none";el("authPasswordRules").style.display=reg?"block":"none";el("authPassword").autocomplete=reg?"new-password":"current-password";el("authSubmit").textContent=reg?"Create account":"Log in";el("authModeToggle").textContent=reg?"Already registered? Log in":"Need an account? Register";el("authPassword").value="";el("authConfirmPassword").value="";msg("");}
  function enter(user){document.body.classList.add("authenticated");el("signedInUser").textContent=user.user_metadata?.full_name||user.email||"Signed in";}
