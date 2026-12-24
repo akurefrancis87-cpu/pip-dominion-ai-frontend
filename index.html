@@ -1550,13 +1550,13 @@ renderPairOptions("XAUUSD");
 renderWatchlists();
 renderFavoriteTimeframes();
 checkBackendConnection();
-setInterval(checkBackendConnection, 15000);
+setInterval(checkBackendConnection, 60000);
 refreshMarketQuotes();
-setInterval(refreshMarketQuotes, 5000);
+setInterval(refreshMarketQuotes, 15000);
 refreshWatchlistQuotes();
-setInterval(refreshWatchlistQuotes, 15000);
+setInterval(refreshWatchlistQuotes, 45000);
 setupMarketChart();
-setInterval(loadMarketCandles, 60000);
+setInterval(loadMarketCandles, 180000);
 </script>
 </body>
 </html>
