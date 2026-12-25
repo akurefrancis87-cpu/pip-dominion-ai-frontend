@@ -541,7 +541,32 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
  const client=window.supabase.createClient("https://yabxscxmccsceeuapcul.supabase.co","sb_publishable_Bl0IA5015ElieBsO5sPrgw_8zWGSBxC");window.pipDominionSupabase=client;
  let mode="register";const el=id=>document.getElementById(id);const msg=t=>el("authMessage").textContent=t;
  function setMode(m){mode=m;const reg=m==="register";el("authRegisterFields").style.display=reg?"block":"none";el("authConfirmWrap").style.display=reg?"block":"none";el("authPasswordRules").style.display=reg?"block":"none";el("authPassword").autocomplete=reg?"new-password":"current-password";el("authSubmit").textContent=reg?"Create account":"Log in";el("authModeToggle").textContent=reg?"Already registered? Log in":"Need an account? Register";el("authPassword").value="";el("authConfirmPassword").value="";msg("");}
- function enter(user){document.body.classList.add("authenticated");el("signedInUser").textContent=user.user_metadata?.full_name||user.email||"Signed in";}
+ // Reusable authenticated request helper for future customer-specific MT5 endpoints.
+ window.pipDominionAuthenticatedFetch=async function(url,options={}){
+  const {data,error}=await client.auth.getSession();
+  if(error)throw error;
+  const token=data.session?.access_token;
+  if(!token)throw new Error("A valid Pip Dominion login session is required.");
+  const headers=new Headers(options.headers||{});
+  headers.set("Authorization","Bearer "+token);
+  return fetch(url,{...options,headers});
+ };
+ window.pipDominionVerifyBackendSession=async function(){
+  const status=el("connectionStatus");
+  try{
+   const response=await window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/mt5/auth-check",{cache:"no-store"});
+   const result=await response.json();
+   if(!response.ok||result.authenticated!==true)throw new Error(result.detail||"Backend login verification failed.");
+   status.textContent="Backend: Connected · Login verified";
+   status.title="Backend verified the signed-in Pip Dominion customer.";
+   return result;
+  }catch(error){
+   status.textContent="Backend: Connected · Login check failed";
+   status.title=error.message||"Could not verify the login session with the backend.";
+   return null;
+  }
+ };
+ function enter(user){document.body.classList.add("authenticated");el("signedInUser").textContent=user.user_metadata?.full_name||user.email||"Signed in";window.pipDominionVerifyBackendSession();}
  function leave(){document.body.classList.remove("authenticated");el("signedInUser").textContent="";}
  document.querySelectorAll("[data-toggle-password]").forEach(b=>b.addEventListener("click",()=>{const f=el(b.dataset.togglePassword),show=f.type==="password";f.type=show?"text":"password";b.textContent=show?"Hide":"Show";}));
  el("authModeToggle").addEventListener("click",()=>setMode(mode==="register"?"login":"register"));
