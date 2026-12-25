@@ -763,8 +763,12 @@ async function checkBackendConnection() {
     if (!response.ok) throw new Error("Health check HTTP " + response.status);
     const result = await response.json();
     if (result.status !== "healthy") throw new Error("Backend health check failed");
-    connectionStatus.textContent = "Backend: Connected";
-    connectionStatus.title = "Pip Dominion AI backend is responding";
+    // Keep the customer-login verification visible; the health poll must not overwrite it.
+    if (!connectionStatus.textContent.includes("Login verified") &&
+        !connectionStatus.textContent.includes("Login check failed")) {
+      connectionStatus.textContent = "Backend: Connected";
+      connectionStatus.title = "Pip Dominion AI backend is responding";
+    }
   } catch (error) {
     connectionStatus.textContent = "Backend: Not connected";
     connectionStatus.title = error.message || "Backend health check failed";
