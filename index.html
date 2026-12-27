@@ -256,6 +256,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       <button data-page="analysis">✦ AI Analysis</button>
       <button data-page="risk">◉ Dominion Size Calculator</button>
       <button data-page="journal">▤ Trading Journal</button>
+      <button data-page="mr-smeltah">✦ Mr.Smeltah</button>
       <button data-page="settings">⚙ Settings</button>
     </nav>
     <div class="notice">
@@ -519,6 +520,23 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       <div class="card">
         <div class="card-heading"><h2>Trade history</h2><button class="theme-btn" type="button" id="journalClear">Clear journal</button></div>
         <div id="journalHistory" style="overflow-x:auto"><p class="small">No trades recorded yet.</p></div>
+      </div>
+    </section>
+
+
+    <section class="page" id="mr-smeltah">
+      <div class="card">
+        <div class="card-heading"><h2>Mr.Smeltah</h2><span class="small">Your Pip Dominion AI assistant</span></div>
+        <div class="notice">Ask about Pip Dominion features, forex education, SMC, price action and risk management. Mr.Smeltah does not provide guaranteed signals or execute trades.</div>
+        <div id="mrSmeltahMessages" role="log" aria-live="polite" style="height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:12px;margin:12px 0;background:var(--bg)">
+          <div class="notice"><strong>Mr.Smeltah:</strong> Hello! I'm Mr.Smeltah, your Pip Dominion assistant. How can I help you today?</div>
+        </div>
+        <form id="mrSmeltahForm">
+          <div class="trade-item"><label for="mrSmeltahInput">Your message</label><textarea id="mrSmeltahInput" rows="3" maxlength="3000" placeholder="Ask Mr.Smeltah a question…" required></textarea></div>
+          <button class="action-btn" id="mrSmeltahSend" type="submit">Send message</button>
+          <button class="theme-btn" id="mrSmeltahClear" type="button">New conversation</button>
+          <div class="notice" id="mrSmeltahStatus" aria-live="polite">Ready to help.</div>
+        </form>
       </div>
     </section>
 
@@ -1946,6 +1964,58 @@ refreshWatchlistQuotes();
 setInterval(refreshWatchlistQuotes, 90000);
 setupMarketChart();
 setInterval(loadMarketCandles, 300000);
+</script>
+<script>
+
+const mrSmeltahHistory = [];
+const mrSmeltahMessages = document.getElementById("mrSmeltahMessages");
+const mrSmeltahInput = document.getElementById("mrSmeltahInput");
+const mrSmeltahStatus = document.getElementById("mrSmeltahStatus");
+function mrSmeltahAppend(role, content) {
+  const bubble = document.createElement("div");
+  bubble.className = "notice";
+  bubble.style.margin = "8px 0";
+  const heading = document.createElement("strong");
+  heading.textContent = role === "user" ? "You: " : "Mr.Smeltah: ";
+  const body = document.createElement("span");
+  body.textContent = content;
+  bubble.append(heading, body);
+  mrSmeltahMessages.appendChild(bubble);
+  mrSmeltahMessages.scrollTop = mrSmeltahMessages.scrollHeight;
+}
+document.getElementById("mrSmeltahForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const text = mrSmeltahInput.value.trim();
+  if (!text) return;
+  const send = document.getElementById("mrSmeltahSend");
+  mrSmeltahHistory.push({role:"user",content:text});
+  mrSmeltahAppend("user",text);
+  mrSmeltahInput.value = "";
+  send.disabled = true;
+  mrSmeltahStatus.textContent = "Mr.Smeltah is thinking…";
+  try {
+    const response = await window.pipDominionAuthenticatedFetch(
+      API_BASE_URL + "/api/chat/mr-smeltah",
+      {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:mrSmeltahHistory})}
+    );
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Chat request failed.");
+    const reply = String(result.reply || "I couldn't prepare a reply. Please try again.");
+    mrSmeltahHistory.push({role:"assistant",content:reply});
+    mrSmeltahAppend("assistant",reply);
+    mrSmeltahStatus.textContent = "Ready.";
+  } catch (error) {
+    mrSmeltahHistory.pop();
+    mrSmeltahStatus.textContent = error.message || "Mr.Smeltah is temporarily unavailable.";
+  } finally { send.disabled = false; }
+});
+document.getElementById("mrSmeltahClear").addEventListener("click", () => {
+  mrSmeltahHistory.length = 0;
+  mrSmeltahMessages.replaceChildren();
+  mrSmeltahAppend("assistant","Hello again! I'm Mr.Smeltah. What would you like help with?");
+  mrSmeltahStatus.textContent = "New conversation started.";
+});
+
 </script>
 </body>
 </html>
