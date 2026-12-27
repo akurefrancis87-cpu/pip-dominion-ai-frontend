@@ -508,7 +508,8 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
         </div>
         <div class="trade-item" style="margin-top:12px"><label for="freeMarketContext">Market structure / reason (optional)</label><textarea id="freeMarketContext" rows="3" maxlength="700" placeholder="Example: H1 bullish structure, swept sell-side liquidity, price retraced into a bullish order block."></textarea></div>
         <button class="action-btn full" type="button" id="uploadAnalyzeButton">Calculate Trade Levels (Free Mode)</button>
-        <div class="notice" id="uploadAnalysisStatus" aria-live="polite">Upload a chart screenshot, then press Analyse Uploaded Chart.</div>
+        <div class="notice" id="uploadAnalysisStatus" aria-live="polite">Upload a chart screenshot, then press Calculate Trade Levels.</div>
+        <div class="notice" id="chartQuotaStatus" aria-live="polite">Your daily chart allowance will appear here after you sign in.</div>
         <div id="uploadedAnalysisResult" class="analysis-box" style="margin-top:14px;display:none"></div>
         <div class="notice">Free mode calculates target levels from the entry and stop-loss prices you enter. It does not automatically interpret the screenshot or measure win rate. Confirm the setup and prices on your broker chart.</div>
       </div>
@@ -1879,6 +1880,20 @@ function renderUploadedAnalysis(data) {
   resultBox.style.display = "block";
   analyseButton.disabled = false;
 }
+async function refreshPipChartQuota(){
+  const box=document.getElementById("chartQuotaStatus");
+  if(!box || !window.pipDominionAuthenticatedFetch) return;
+  try{
+    const response=await window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/subscriptions/usage",{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.detail||"Could not load chart allowance.");
+    box.textContent=data.active_subscription
+      ? "Today: "+data.used_today+" of "+data.daily_limit+" chart analyses used · "+data.remaining_today+" remaining. Resets at Kampala midnight."
+      : "An active subscription is required. Your chart allowance will appear after your plan is activated.";
+  }catch(e){box.textContent="Sign in and activate a subscription to view your daily chart allowance.";}
+}
+refreshPipChartQuota();
+
 document.getElementById("uploadAnalyzeButton").addEventListener("click", async () => {
   const status = document.getElementById("uploadAnalysisStatus");
   const resultBox = document.getElementById("uploadedAnalysisResult");
@@ -1909,6 +1924,7 @@ document.getElementById("uploadAnalyzeButton").addEventListener("click", async (
     const quota = await quotaResponse.json();
     if (!quotaResponse.ok) throw new Error(quota.detail || "Could not verify your daily chart allowance.");
     status.textContent = "Daily allowance: " + quota.remaining_today + " of " + quota.daily_limit + " chart analyses remaining.";
+    document.getElementById("chartQuotaStatus").textContent = "Today: " + quota.used_today + " of " + quota.daily_limit + " chart analyses used · " + quota.remaining_today + " remaining. Resets at Kampala midnight.";
   } catch (quotaError) {
     status.textContent = quotaError.message || "Could not verify your subscription allowance.";
     analyseButton.disabled = false;
