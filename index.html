@@ -240,6 +240,36 @@ body.dark .quote-values .ask { color:#40c99a; }
 
 /* Client authentication gate */
 body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-height:100vh;padding:28px 16px;align-items:center;justify-content:center;background:var(--bg);color:var(--text)}body:not(.authenticated) #authGate{display:flex}.auth-card{width:min(100%,460px);background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:26px;box-shadow:0 12px 36px rgba(20,35,60,.08)}.auth-brand{font-size:22px;font-weight:800;margin-bottom:6px}.auth-brand span{color:var(--accent)}.auth-subtitle{color:var(--muted);font-size:13px;margin-bottom:22px}.auth-field{margin:13px 0}.auth-field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}.auth-field input{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}.auth-password-wrap{display:flex;gap:7px}.auth-password-wrap input{flex:1;min-width:0}.auth-eye{border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);padding:0 12px}.auth-switch{border:0;background:none;color:var(--accent);cursor:pointer;padding:8px 0;font-size:13px}.auth-message{min-height:20px;margin-top:12px;font-size:12px;line-height:1.5;color:var(--muted)}.auth-rules{color:var(--muted);font-size:11px;line-height:1.7;margin:8px 0}.auth-user{font-size:12px;color:var(--muted)}
+
+/* Mr.Smeltah chat experience */
+.mr-chat-card{max-width:980px;margin:0 auto;padding:0;overflow:hidden}
+.mr-chat-header{display:flex;align-items:center;gap:12px;padding:17px 20px;border-bottom:1px solid var(--border)}
+.mr-avatar,.mr-message-avatar{width:40px;height:40px;border-radius:13px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:12px;font-weight:800;flex:0 0 auto}
+.mr-chat-header h2{font-size:16px;margin:0 0 4px}.mr-chat-header p{margin:0;color:var(--muted);font-size:12px}
+.mr-online{margin-left:auto;color:var(--green);font-size:11px;white-space:nowrap}.mr-online i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px}
+.mr-new-chat{padding:8px 10px;font-size:11px}
+.mr-chat-messages{height:min(58vh,560px);min-height:300px;overflow-y:auto;padding:22px;background:var(--bg);display:flex;flex-direction:column;gap:16px}
+.mr-message{display:flex;align-items:flex-start;gap:9px;max-width:88%}.mr-message.user{align-self:flex-end;flex-direction:row-reverse}
+.mr-message-avatar{width:29px;height:29px;border-radius:10px;font-size:9px}
+.mr-bubble{padding:12px 15px;border:1px solid var(--border);border-radius:4px 14px 14px 14px;background:var(--panel);font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.mr-message.user .mr-bubble{background:var(--accent);color:white;border-color:var(--accent);border-radius:14px 4px 14px 14px}
+.mr-bubble img{display:block;max-width:min(100%,360px);max-height:230px;object-fit:contain;border-radius:8px;margin-bottom:8px}
+.mr-composer{margin:16px 18px 0;border:1px solid var(--border);border-radius:17px;background:var(--panel);box-shadow:0 5px 22px rgba(25,45,75,.07);overflow:hidden}
+.mr-composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.mr-composer-row{display:flex;align-items:flex-end;gap:10px;padding:11px}
+.mr-composer-row textarea{flex:1;min-width:0;resize:none;max-height:140px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13px;line-height:1.5;padding:10px 2px}
+.mr-attach-button{width:39px;height:39px;flex:0 0 39px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--accent);font-size:25px;line-height:1}
+.mr-attach-button:hover{background:var(--accent-soft)}
+.mr-send-button{width:40px;height:40px;flex:0 0 40px;border:0;border-radius:12px;background:var(--accent);color:white;display:grid;place-items:center}
+.mr-send-button:disabled{opacity:.5;cursor:wait}.mr-send-button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mr-composer-footer{display:flex;justify-content:space-between;gap:10px;padding:0 14px 10px;color:var(--muted);font-size:10px}
+.mr-attachment{display:flex;align-items:center;gap:10px;padding:10px 14px 0}.mr-attachment[hidden]{display:none}
+.mr-attachment img{width:54px;height:44px;object-fit:cover;border-radius:7px;border:1px solid var(--border)}
+.mr-attachment div{display:flex;flex-direction:column;gap:3px;font-size:11px}.mr-attachment div span{color:var(--muted)}
+.mr-attachment button{margin-left:auto;border:0;background:var(--bg);color:var(--muted);border-radius:50%;width:27px;height:27px;font-size:19px}
+.mr-privacy-note{margin:9px 20px 15px;color:var(--muted);font-size:10px;line-height:1.5}
+@media(max-width:650px){.mr-chat-header{padding:13px}.mr-online{display:none}.mr-chat-messages{padding:14px;min-height:280px}.mr-message{max-width:96%}.mr-composer{margin:12px}.mr-composer-footer{font-size:9px}.mr-privacy-note{margin:8px 13px 13px}}
+
 </style>
 </head>
 <body>
@@ -525,18 +555,31 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
 
 
     <section class="page" id="mr-smeltah">
-      <div class="card">
-        <div class="card-heading"><h2>Mr.Smeltah</h2><span class="small">Your Pip Dominion AI assistant</span></div>
-        <div class="notice">Ask about Pip Dominion features, forex education, SMC, price action and risk management. Mr.Smeltah does not provide guaranteed signals or execute trades.</div>
-        <div id="mrSmeltahMessages" role="log" aria-live="polite" style="height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:12px;margin:12px 0;background:var(--bg)">
-          <div class="notice"><strong>Mr.Smeltah:</strong> Hello! I'm Mr.Smeltah, your Pip Dominion assistant. How can I help you today?</div>
+      <div class="card mr-chat-card">
+        <div class="mr-chat-header">
+          <div class="mr-avatar">MS</div>
+          <div><h2>Mr.Smeltah</h2><p>Your Pip Dominion assistant</p></div>
+          <span class="mr-online"><i></i> Ready to help</span>
+          <button class="theme-btn mr-new-chat" id="mrSmeltahClear" type="button" title="Start a new conversation">New chat</button>
         </div>
-        <form id="mrSmeltahForm">
-          <div class="trade-item"><label for="mrSmeltahInput">Your message</label><textarea id="mrSmeltahInput" rows="3" maxlength="3000" placeholder="Ask Mr.Smeltah a question…" required></textarea></div>
-          <button class="action-btn" id="mrSmeltahSend" type="submit">Send message</button>
-          <button class="theme-btn" id="mrSmeltahClear" type="button">New conversation</button>
-          <div class="notice" id="mrSmeltahStatus" aria-live="polite">Ready to help.</div>
+        <div id="mrSmeltahMessages" class="mr-chat-messages" role="log" aria-live="polite">
+          <div class="mr-message assistant"><div class="mr-message-avatar">MS</div><div class="mr-bubble">Hello! I'm Mr.Smeltah. Ask me anything about Pip Dominion AI, trading or how to use the dashboard.</div></div>
+        </div>
+        <form id="mrSmeltahForm" class="mr-composer">
+          <div id="mrSmeltahAttachment" class="mr-attachment" hidden>
+            <img id="mrSmeltahAttachmentPreview" alt="Screenshot preview">
+            <div><strong id="mrSmeltahAttachmentName">Screenshot attached</strong><span>Ready to send</span></div>
+            <button type="button" id="mrSmeltahRemoveAttachment" aria-label="Remove screenshot">×</button>
+          </div>
+          <div class="mr-composer-row">
+            <button class="mr-attach-button" id="mrSmeltahAttach" type="button" aria-label="Attach a screenshot" title="Attach screenshot">+</button>
+            <input id="mrSmeltahFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <textarea id="mrSmeltahInput" rows="1" maxlength="3000" placeholder="Message Mr.Smeltah…" aria-label="Your message"></textarea>
+            <button class="mr-send-button" id="mrSmeltahSend" type="submit" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-6-8-2Zm8 2 8-10"/></svg></button>
+          </div>
+          <div class="mr-composer-footer"><span>Short answers by default · Ask for more detail anytime</span><span id="mrSmeltahStatus" role="status" aria-live="polite">Ready</span></div>
         </form>
+        <p class="mr-privacy-note">Screenshots are sent to the AI service to help answer your question. Do not upload passwords, API keys or private account details.</p>
       </div>
     </section>
 
@@ -1971,28 +2014,54 @@ const mrSmeltahHistory = [];
 const mrSmeltahMessages = document.getElementById("mrSmeltahMessages");
 const mrSmeltahInput = document.getElementById("mrSmeltahInput");
 const mrSmeltahStatus = document.getElementById("mrSmeltahStatus");
-function mrSmeltahAppend(role, content) {
-  const bubble = document.createElement("div");
-  bubble.className = "notice";
-  bubble.style.margin = "8px 0";
-  const heading = document.createElement("strong");
-  heading.textContent = role === "user" ? "You: " : "Mr.Smeltah: ";
-  const body = document.createElement("span");
-  body.textContent = content;
-  bubble.append(heading, body);
-  mrSmeltahMessages.appendChild(bubble);
+const mrSmeltahFile = document.getElementById("mrSmeltahFile");
+let mrSmeltahImageData = null;
+let mrSmeltahImageName = "";
+function mrSmeltahAppend(role, content, imageData) {
+  const row = document.createElement("div");
+  row.className = "mr-message " + (role === "user" ? "user" : "assistant");
+  if (role === "assistant") {
+    const avatar = document.createElement("div"); avatar.className = "mr-message-avatar"; avatar.textContent = "MS"; row.appendChild(avatar);
+  }
+  const bubble = document.createElement("div"); bubble.className = "mr-bubble";
+  if (imageData) { const image = document.createElement("img"); image.src = imageData; image.alt = "Attached screenshot"; bubble.appendChild(image); }
+  const textNode = document.createElement("div"); textNode.textContent = content; bubble.appendChild(textNode);
+  row.appendChild(bubble); mrSmeltahMessages.appendChild(row);
   mrSmeltahMessages.scrollTop = mrSmeltahMessages.scrollHeight;
 }
+function mrSmeltahSetAttachment(file) {
+  const panel = document.getElementById("mrSmeltahAttachment");
+  if (!file) { mrSmeltahImageData = null; mrSmeltahImageName = ""; panel.hidden = true; mrSmeltahFile.value = ""; return; }
+  if (!["image/png","image/jpeg","image/webp"].includes(file.type)) { mrSmeltahStatus.textContent = "Please choose a PNG, JPG or WEBP screenshot."; mrSmeltahFile.value = ""; return; }
+  if (file.size > 5 * 1024 * 1024) { mrSmeltahStatus.textContent = "Please choose an image smaller than 5 MB."; mrSmeltahFile.value = ""; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    mrSmeltahImageData = String(reader.result || "");
+    mrSmeltahImageName = file.name;
+    document.getElementById("mrSmeltahAttachmentPreview").src = mrSmeltahImageData;
+    document.getElementById("mrSmeltahAttachmentName").textContent = file.name;
+    panel.hidden = false; mrSmeltahStatus.textContent = "Screenshot attached.";
+  };
+  reader.onerror = () => { mrSmeltahStatus.textContent = "Could not read that screenshot. Please try again."; };
+  reader.readAsDataURL(file);
+}
+document.getElementById("mrSmeltahAttach").addEventListener("click", () => mrSmeltahFile.click());
+mrSmeltahFile.addEventListener("change", () => mrSmeltahSetAttachment(mrSmeltahFile.files && mrSmeltahFile.files[0]));
+document.getElementById("mrSmeltahRemoveAttachment").addEventListener("click", () => mrSmeltahSetAttachment(null));
+mrSmeltahInput.addEventListener("input", () => { mrSmeltahInput.style.height = "auto"; mrSmeltahInput.style.height = Math.min(mrSmeltahInput.scrollHeight,140) + "px"; });
 document.getElementById("mrSmeltahForm").addEventListener("submit", async event => {
   event.preventDefault();
   const text = mrSmeltahInput.value.trim();
-  if (!text) return;
+  if (!text && !mrSmeltahImageData) return;
   const send = document.getElementById("mrSmeltahSend");
-  mrSmeltahHistory.push({role:"user",content:text});
-  mrSmeltahAppend("user",text);
-  mrSmeltahInput.value = "";
-  send.disabled = true;
-  mrSmeltahStatus.textContent = "Mr.Smeltah is thinking…";
+  const imageForRequest = mrSmeltahImageData;
+  const userText = text || "Please look at this screenshot and briefly help me understand or troubleshoot what I am seeing in Pip Dominion AI.";
+  const userMessage = {role:"user",content:userText};
+  if (imageForRequest) userMessage.image = imageForRequest;
+  mrSmeltahHistory.push(userMessage);
+  mrSmeltahAppend("user",userText,imageForRequest);
+  mrSmeltahInput.value = ""; mrSmeltahInput.style.height = "auto"; mrSmeltahSetAttachment(null);
+  send.disabled = true; mrSmeltahStatus.textContent = "Thinking…";
   try {
     const response = await window.pipDominionAuthenticatedFetch(
       API_BASE_URL + "/api/chat/mr-smeltah",
@@ -2003,17 +2072,16 @@ document.getElementById("mrSmeltahForm").addEventListener("submit", async event 
     const reply = String(result.reply || "I couldn't prepare a reply. Please try again.");
     mrSmeltahHistory.push({role:"assistant",content:reply});
     mrSmeltahAppend("assistant",reply);
-    mrSmeltahStatus.textContent = "Ready.";
+    mrSmeltahStatus.textContent = "Ready";
   } catch (error) {
     mrSmeltahHistory.pop();
     mrSmeltahStatus.textContent = error.message || "Mr.Smeltah is temporarily unavailable.";
   } finally { send.disabled = false; }
 });
 document.getElementById("mrSmeltahClear").addEventListener("click", () => {
-  mrSmeltahHistory.length = 0;
-  mrSmeltahMessages.replaceChildren();
-  mrSmeltahAppend("assistant","Hello again! I'm Mr.Smeltah. What would you like help with?");
-  mrSmeltahStatus.textContent = "New conversation started.";
+  mrSmeltahHistory.length = 0; mrSmeltahMessages.replaceChildren();
+  mrSmeltahAppend("assistant","Hello! I'm Mr.Smeltah. What can I help you with?");
+  mrSmeltahStatus.textContent = "Ready";
 });
 
 </script>
