@@ -2071,6 +2071,7 @@ document.getElementById("mrSmeltahForm").addEventListener("submit", async event 
     if (!response.ok) throw new Error(result.detail || "Chat request failed.");
     const reply = String(result.reply || "I couldn't prepare a reply. Please try again.");
     mrSmeltahHistory.push({role:"assistant",content:reply});
+    delete userMessage.image;
     mrSmeltahAppend("assistant",reply);
     mrSmeltahStatus.textContent = "Ready";
   } catch (error) {
