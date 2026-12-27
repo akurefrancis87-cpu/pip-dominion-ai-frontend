@@ -270,6 +270,20 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
 .mr-privacy-note{margin:9px 20px 15px;color:var(--muted);font-size:10px;line-height:1.5}
 @media(max-width:650px){.mr-chat-header{padding:13px}.mr-online{display:none}.mr-chat-messages{padding:14px;min-height:280px}.mr-message{max-width:96%}.mr-composer{margin:12px}.mr-composer-footer{font-size:9px}.mr-privacy-note{margin:8px 13px 13px}}
 
+
+/* Subscription centre */
+.subscription-intro{color:var(--muted);line-height:1.6;margin:0 0 18px}
+.subscription-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0}
+.subscription-plan{border:1px solid var(--border);border-radius:14px;padding:17px;background:var(--card);display:flex;flex-direction:column;gap:10px}
+.subscription-plan h3{margin:0;font-size:17px}.subscription-price{font-size:25px;font-weight:800}.subscription-muted{color:var(--muted);font-size:12px}.subscription-plan button{margin-top:auto}
+.subscription-panel{border:1px solid var(--border);border-radius:14px;padding:18px;margin:16px 0;background:var(--card)}
+.subscription-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.subscription-field{display:flex;flex-direction:column;gap:6px}.subscription-field label{font-size:12px;color:var(--muted)}
+.subscription-field input,.subscription-field select,.subscription-field textarea{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);font:inherit}
+.subscription-field textarea{min-height:72px;resize:vertical}.subscription-address{font-family:monospace;overflow-wrap:anywhere;padding:12px;background:var(--bg);border:1px dashed var(--border);border-radius:9px}
+.subscription-status{padding:11px 13px;border-radius:9px;background:var(--bg);margin:12px 0;line-height:1.5}.subscription-history{width:100%;border-collapse:collapse;font-size:13px}.subscription-history th,.subscription-history td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
+@media(max-width:650px){.subscription-history{display:block;overflow-x:auto}}
+
 </style>
 </head>
 <body>
@@ -288,6 +302,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       <button data-page="journal">▤ Trading Journal</button>
       <button data-page="mr-smeltah">✦ Mr.Smeltah</button>
       <button data-page="settings">⚙ Settings</button>
+      <button data-page="subscriptions">♙ Subscriptions</button>
     </nav>
     <div class="notice">
       <strong>Pip Dominion AI</strong><br>
@@ -592,6 +607,36 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       </div>
     </section>
 
+
+    <section class="page" id="subscriptions">
+      <div class="card">
+        <div class="card-heading"><h2>Choose your Pip Dominion plan</h2></div>
+        <p class="subscription-intro">Choose a package and billing period. Manual USDT payments on BNB Smart Chain (BEP20) are currently supported. Access is activated only after payment review and approval.</p>
+        <div class="subscription-form-grid" style="max-width:420px">
+          <div class="subscription-field"><label for="subscriptionBillingPeriod">Billing period</label><select id="subscriptionBillingPeriod"><option value="monthly">Monthly</option><option value="annual">Annual — two months free</option></select></div>
+        </div>
+        <div id="subscriptionPlans" class="subscription-grid"><div class="subscription-status">Loading subscription plans…</div></div>
+        <div id="subscriptionSelection" class="subscription-panel" hidden>
+          <h3 id="subscriptionSelectedName">Selected plan</h3>
+          <p id="subscriptionSelectedPrice" class="subscription-muted"></p>
+          <h3>Pay with USDT (BEP20)</h3>
+          <p class="subscription-muted">Send the exact amount shown below using BNB Smart Chain (BEP20) only. Do not send BTC, BTCB, or USDT on another network.</p>
+          <div class="subscription-address">Wallet address: 0x154627a4d78399820d7b045a277848755bfa94d6</div>
+          <p><button type="button" class="theme-btn" id="copySubscriptionAddress">Copy wallet address</button></p>
+          <form id="subscriptionPaymentForm">
+            <div class="subscription-form-grid">
+              <div class="subscription-field"><label for="subscriptionTxid">Transaction ID (TXID)</label><input id="subscriptionTxid" required minlength="8" maxlength="160" autocomplete="off" placeholder="Paste your transfer TXID"></div>
+              <div class="subscription-field"><label for="subscriptionSenderWallet">Your sending wallet (optional)</label><input id="subscriptionSenderWallet" maxlength="120" placeholder="Wallet address you sent from"></div>
+              <div class="subscription-field" style="grid-column:1/-1"><label for="subscriptionCustomerNote">Additional note (optional)</label><textarea id="subscriptionCustomerNote" maxlength="500" placeholder="Any details for the administrator"></textarea></div>
+            </div>
+            <p class="subscription-muted">Submitting a TXID creates a pending request; it does not activate access immediately. Never share your wallet recovery phrase or private key.</p>
+            <button class="action-btn" id="subscriptionSubmit" type="submit">Submit payment for review</button>
+          </form>
+        </div>
+        <div id="subscriptionMessage" class="subscription-status" role="status" aria-live="polite">Your subscription status will appear here.</div>
+        <div class="subscription-panel"><h3>My subscription and payment history</h3><div id="subscriptionHistory" class="subscription-muted">Sign in to view your subscription history.</div></div>
+      </div>
+    </section>
     <div class="footer">© 2026 Pip Dominion AI · Trading involves risk. No profits are guaranteed.</div>
   </main>
 </div>
@@ -2085,6 +2130,44 @@ document.getElementById("mrSmeltahClear").addEventListener("click", () => {
   mrSmeltahStatus.textContent = "Ready";
 });
 
+</script>
+
+<script>
+(()=>{
+ const API="https://pip-dominion-ai-backend.onrender.com";
+ const $=id=>document.getElementById(id);
+ let plans=[],selectedPlan=null;
+ const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(n));
+ const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function note(t){$("subscriptionMessage").textContent=t;}
+ function priceFor(p){return $("subscriptionBillingPeriod").value==="annual"?p.annual_price_usd:p.monthly_price_usd;}
+ function renderPlans(){
+  const period=$("subscriptionBillingPeriod").value;
+  $("subscriptionPlans").innerHTML=plans.map(p=>'<article class="subscription-plan"><h3>'+safe(p.name)+'</h3><div class="subscription-price">'+money(priceFor(p))+'<span class="subscription-muted"> / '+(period==="annual"?"year":"month")+'</span></div><div class="subscription-muted">'+(period==="annual"?"Annual billing":"Monthly billing")+'</div>'+(p.code==="starter"?'<div class="subscription-muted">3-day trial is planned; trial activation will be enabled after its eligibility and payment-details checks are completed.</div>':'')+'<button type="button" class="action-btn" data-select-plan="'+safe(p.code)+'">Choose plan</button></article>').join("");
+ }
+ async function loadPlans(){
+  const r=await fetch(API+"/api/subscriptions/plans",{cache:"no-store"});const data=await r.json();if(!r.ok)throw new Error(data.detail||"Could not load plans.");plans=Array.isArray(data)?data:[];renderPlans();
+ }
+ async function loadHistory(){
+  const box=$("subscriptionHistory");
+  try{const r=await window.pipDominionAuthenticatedFetch(API+"/api/subscriptions/me",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Could not load subscription history.");
+   const subs=Array.isArray(d.subscriptions)?d.subscriptions:[],pays=Array.isArray(d.payments)?d.payments:[];
+   const active=subs.find(x=>x.status==="active")||subs[0];
+   let html=active?'<p><strong>Latest subscription:</strong> '+safe(active.plan_code)+' · '+safe(active.billing_period)+' · '+safe(active.status)+'</p>':'<p>No subscription record yet.</p>';
+   if(pays.length){html+='<table class="subscription-history"><thead><tr><th>Plan</th><th>Amount</th><th>Status</th><th>Submitted</th></tr></thead><tbody>'+pays.map(x=>'<tr><td>'+safe(x.plan_code)+'</td><td>'+money(x.amount_usd)+'</td><td>'+safe(x.status)+'</td><td>'+safe(x.created_at?new Date(x.created_at).toLocaleDateString():"—")+'</td></tr>').join("")+'</tbody></table>';}
+   box.innerHTML=html;
+  }catch(e){box.textContent="Please sign in to view your subscription history. "+e.message;}
+ }
+ document.addEventListener("click",e=>{const b=e.target.closest("[data-select-plan]");if(!b)return;selectedPlan=plans.find(p=>p.code===b.dataset.selectPlan);if(!selectedPlan)return;const period=$("subscriptionBillingPeriod").value;$("subscriptionSelectedName").textContent=selectedPlan.name;$("subscriptionSelectedPrice").textContent="Amount due: "+money(priceFor(selectedPlan))+" USD · "+period;$("subscriptionSelection").hidden=false;$("subscriptionSelection").scrollIntoView({behavior:"smooth",block:"start"});note("Send the exact amount using USDT on BEP20, then submit the transaction ID.");});
+ $("subscriptionBillingPeriod").addEventListener("change",()=>{renderPlans();if(selectedPlan){$("subscriptionSelectedPrice").textContent="Amount due: "+money(priceFor(selectedPlan))+" USD · "+$("subscriptionBillingPeriod").value;}});
+ $("copySubscriptionAddress").addEventListener("click",async()=>{try{await navigator.clipboard.writeText("0x154627a4d78399820d7b045a277848755bfa94d6");note("Wallet address copied.");}catch(e){note("Copy was blocked by the browser. Please select and copy the address manually.");}});
+ $("subscriptionPaymentForm").addEventListener("submit",async e=>{e.preventDefault();if(!selectedPlan){note("Choose a plan first.");return;}const btn=$("subscriptionSubmit");btn.disabled=true;btn.textContent="Submitting…";
+  try{const response=await window.pipDominionAuthenticatedFetch(API+"/api/subscriptions/payment-requests",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan_code:selectedPlan.code,billing_period:$("subscriptionBillingPeriod").value,payment_method:"usdt_bep20",transaction_reference:$("subscriptionTxid").value.trim(),sender_wallet:$("subscriptionSenderWallet").value.trim(),customer_note:$("subscriptionCustomerNote").value.trim()})});const result=await response.json();if(!response.ok)throw new Error(result.detail||"Could not submit payment request.");note(result.message||"Payment request submitted for review.");$("subscriptionPaymentForm").reset();await loadHistory();}
+  catch(err){note(err.message||"Payment request failed.");}finally{btn.disabled=false;btn.textContent="Submit payment for review";}
+ });
+ document.querySelector('[data-page="subscriptions"]').addEventListener("click",()=>{loadHistory();});
+ loadPlans().catch(e=>{$("subscriptionPlans").textContent=e.message;});
+})();
 </script>
 </body>
 </html>
