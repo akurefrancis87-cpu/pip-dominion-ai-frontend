@@ -616,6 +616,11 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
           <div class="subscription-field"><label for="subscriptionBillingPeriod">Billing period</label><select id="subscriptionBillingPeriod"><option value="monthly">Monthly</option><option value="annual">Annual — two months free</option></select></div>
         </div>
         <div id="subscriptionPlans" class="subscription-grid"><div class="subscription-status">Loading subscription plans…</div></div>
+        <div class="subscription-panel" style="margin-top:16px">
+          <h3>Pip Dominion Academy</h3>
+          <p class="subscription-muted">Core SMC curriculum unlocks progressively by package. The three exclusive trading-strategy videos will appear here after the creator uploads them. <strong>Exclusive strategy videos — Coming Soon.</strong></p>
+          <p class="subscription-muted">Reserved video slots: Exclusive Strategy 1 · Exclusive Strategy 2 · Exclusive Strategy 3.</p>
+        </div>
         <div id="subscriptionSelection" class="subscription-panel" hidden>
           <h3 id="subscriptionSelectedName">Selected plan</h3>
           <p id="subscriptionSelectedPrice" class="subscription-muted"></p>
@@ -1872,8 +1877,9 @@ function renderUploadedAnalysis(data) {
     (warnings.length?'<div class="analysis-line"><strong>Warnings / limitations</strong><ul>'+warnings.map(x=>'<li>'+analysisEscape(x)+'</li>').join("")+'</ul></div>':"")+
     '<div style="font-size:11px;margin-top:10px">'+analysisEscape(data.disclaimer||"Screenshot-based analysis only. Verify all levels before trading.")+'</div>';
   resultBox.style.display = "block";
+  analyseButton.disabled = false;
 }
-document.getElementById("uploadAnalyzeButton").addEventListener("click", () => {
+document.getElementById("uploadAnalyzeButton").addEventListener("click", async () => {
   const status = document.getElementById("uploadAnalysisStatus");
   const resultBox = document.getElementById("uploadedAnalysisResult");
   const file = chartImageInput.files && chartImageInput.files[0];
@@ -1891,6 +1897,21 @@ document.getElementById("uploadAnalyzeButton").addEventListener("click", () => {
   const risk = direction === "BUY" ? entry - stop : stop - entry;
   if (risk <= 0) {
     status.textContent = direction === "BUY" ? "For a BUY, the stop-loss must be below the entry price." : "For a SELL, the stop-loss must be above the entry price.";
+    return;
+  }
+  const analyseButton = document.getElementById("uploadAnalyzeButton");
+  analyseButton.disabled = true;
+  try {
+    const quotaResponse = await window.pipDominionAuthenticatedFetch(
+      "https://pip-dominion-ai-backend.onrender.com/api/subscriptions/consume-chart-upload",
+      {method:"POST"}
+    );
+    const quota = await quotaResponse.json();
+    if (!quotaResponse.ok) throw new Error(quota.detail || "Could not verify your daily chart allowance.");
+    status.textContent = "Daily allowance: " + quota.remaining_today + " of " + quota.daily_limit + " chart analyses remaining.";
+  } catch (quotaError) {
+    status.textContent = quotaError.message || "Could not verify your subscription allowance.";
+    analyseButton.disabled = false;
     return;
   }
   const tidy = value => Number(value.toFixed(8)).toString();
@@ -2143,7 +2164,7 @@ document.getElementById("mrSmeltahClear").addEventListener("click", () => {
  function priceFor(p){return $("subscriptionBillingPeriod").value==="annual"?p.annual_price_usd:p.monthly_price_usd;}
  function renderPlans(){
   const period=$("subscriptionBillingPeriod").value;
-  $("subscriptionPlans").innerHTML=plans.map(p=>'<article class="subscription-plan"><h3>'+safe(p.name)+'</h3><div class="subscription-price">'+money(priceFor(p))+'<span class="subscription-muted"> / '+(period==="annual"?"year":"month")+'</span></div><div class="subscription-muted">'+(period==="annual"?"Annual billing":"Monthly billing")+'</div>'+(p.code==="starter"?'<div class="subscription-muted">3-day trial is planned; trial activation will be enabled after its eligibility and payment-details checks are completed.</div>':'')+'<button type="button" class="action-btn" data-select-plan="'+safe(p.code)+'">Choose plan</button></article>').join("");
+  $("subscriptionPlans").innerHTML=plans.map(p=>'<article class="subscription-plan"><h3>'+safe(p.name)+'</h3><div class="subscription-price">'+money(priceFor(p))+'<span class="subscription-muted"> / '+(period==="annual"?"year":"month")+'</span></div><div class="subscription-muted">'+(period==="annual"?"Annual billing":"Monthly billing")+'</div>'+(p.code==="starter"?'<div class="subscription-muted">3-day trial eligibility and payment-details checks will be enabled in a later billing update.</div>':'')+'<div class="subscription-muted" style="margin-top:10px"><strong>'+Number(p.daily_chart_upload_limit||0)+' chart analyses per day</strong></div><ul class="subscription-features">'+(Array.isArray(p.features)?p.features:[]).map(f=>'<li>'+safe(f)+'</li>').join("")+'</ul><button type="button" class="action-btn" data-select-plan="'+safe(p.code)+'">Choose plan</button></article>').join("");
  }
  async function loadPlans(){
   const r=await fetch(API+"/api/subscriptions/plans",{cache:"no-store"});const data=await r.json();if(!r.ok)throw new Error(data.detail||"Could not load plans.");plans=Array.isArray(data)?data:[];renderPlans();
