@@ -486,6 +486,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       <div class="card">
         <div class="card-heading"><h2>Pip Dominion AI Chart Analyzer</h2><span class="small">MT4 / MT5 screenshot analysis</span></div>
         <p class="small">Upload a clear screenshot of your trading chart. Any instrument and timeframe are supported when visible on the screenshot.</p>
+        <div class="notice" id="chartQuotaStatus" aria-live="polite"><strong>Daily chart allowance:</strong> Checking your active subscription and remaining analyses…</div>
         <div class="trade-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
           <div class="trade-item"><label for="chartPlatform">Trading platform</label><select id="chartPlatform"><option>MT5</option><option>MT4</option></select></div>
           <div class="trade-item"><label for="uploadSymbol">Instrument / pair (optional)</label><input id="uploadSymbol" type="text" maxlength="24" placeholder="e.g. XAUUSD, EURUSD, BTCUSD"></div>
@@ -509,7 +510,6 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
         <div class="trade-item" style="margin-top:12px"><label for="freeMarketContext">Market structure / reason (optional)</label><textarea id="freeMarketContext" rows="3" maxlength="700" placeholder="Example: H1 bullish structure, swept sell-side liquidity, price retraced into a bullish order block."></textarea></div>
         <button class="action-btn full" type="button" id="uploadAnalyzeButton">Calculate Trade Levels (Free Mode)</button>
         <div class="notice" id="uploadAnalysisStatus" aria-live="polite">Upload a chart screenshot, then press Calculate Trade Levels.</div>
-        <div class="notice" id="chartQuotaStatus" aria-live="polite">Your daily chart allowance will appear here after you sign in.</div>
         <div id="uploadedAnalysisResult" class="analysis-box" style="margin-top:14px;display:none"></div>
         <div class="notice">Free mode calculates target levels from the entry and stop-loss prices you enter. It does not automatically interpret the screenshot or measure win rate. Confirm the setup and prices on your broker chart.</div>
       </div>
