@@ -271,6 +271,13 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
 @media(max-width:650px){.mr-chat-header{padding:13px}.mr-online{display:none}.mr-chat-messages{padding:14px;min-height:280px}.mr-message{max-width:96%}.mr-composer{margin:12px}.mr-composer-footer{font-size:9px}.mr-privacy-note{margin:8px 13px 13px}}
 
 
+/* Pip Dominion Academy */
+.academy-hero{margin-bottom:17px}.academy-intro{color:var(--muted);font-size:13px;line-height:1.7;max-width:850px}
+.academy-pill{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:20px;padding:6px 10px;font-size:11px;color:var(--accent);background:var(--accent-soft);white-space:nowrap}
+.academy-progress-wrap{max-width:560px;margin:20px 0 5px}.academy-progress-label{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:8px}.academy-progress-track{height:8px;background:var(--bg);border-radius:20px;overflow:hidden}.academy-progress-bar{height:100%;width:0;background:var(--green);border-radius:20px;transition:width .2s}
+.academy-layout{display:grid;grid-template-columns:minmax(260px,.9fr) minmax(0,1.5fr);gap:17px;margin:17px 0}.academy-lesson-list{display:flex;flex-direction:column;gap:7px}.academy-lesson{display:flex;align-items:center;gap:10px;width:100%;padding:11px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text);text-align:left}.academy-lesson:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}.academy-lesson:disabled{opacity:.58;cursor:not-allowed}.academy-lesson-number{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:8px;background:var(--bg);font-size:11px;font-weight:700}.academy-lesson-copy{min-width:0;flex:1}.academy-lesson-copy strong{display:block;font-size:12px}.academy-lesson-copy small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.academy-lesson-state{font-size:11px;color:var(--muted)}.academy-lesson.done .academy-lesson-number{background:var(--green);color:white}.academy-reader{min-height:430px}.academy-reader h2{font-size:19px;margin:8px 0}.academy-reader h3{font-size:14px;margin:20px 0 8px}.academy-reader p,.academy-reader li{font-size:13px;line-height:1.75;color:var(--muted)}.academy-reader ul{padding-left:20px}.academy-reader-empty{min-height:370px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:25px}.academy-reader-empty h2{color:var(--text)}.academy-reader-icon{font-size:34px;color:var(--accent)}.academy-lesson-meta{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px}.academy-complete-btn{margin-top:18px}.academy-exclusive{margin-top:17px}.academy-video-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.academy-video-slots>div{padding:15px;border:1px dashed var(--border);border-radius:10px;display:flex;flex-direction:column;gap:7px}.academy-video-slots span,.academy-video-slots small{font-size:10px;color:var(--muted)}.academy-video-slots strong{font-size:12px}
+@media(max-width:800px){.academy-layout{grid-template-columns:1fr}.academy-video-slots{grid-template-columns:1fr}.academy-reader{min-height:300px}}
+
 /* Subscription centre */
 .subscription-intro{color:var(--muted);line-height:1.6;margin:0 0 18px}
 .subscription-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0}
@@ -300,6 +307,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       <button data-page="analysis">✦ AI Analysis</button>
       <button data-page="risk">◉ Dominion Size Calculator</button>
       <button data-page="journal">▤ Trading Journal</button>
+      <button data-page="academy">▣ Pip Dominion Academy</button>
       <button data-page="mr-smeltah">✦ Mr.Smeltah</button>
       <button data-page="settings">⚙ Settings</button>
       <button data-page="subscriptions">♙ Subscriptions</button>
@@ -570,6 +578,33 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
     </section>
 
 
+    <section class="page" id="academy">
+      <div class="card academy-hero">
+        <div class="card-heading"><div><h2>Pip Dominion Academy</h2><p class="small">A structured Smart Money Concepts learning programme</p></div><span class="academy-pill" id="academyPlanBadge">Checking access…</span></div>
+        <p class="academy-intro">Build your trading knowledge step by step, from candlestick foundations to structured execution, risk management and trade review. Lessons unlock according to your active subscription.</p>
+        <div class="academy-progress-wrap"><div class="academy-progress-label"><strong id="academyProgressText">0 of 18 lessons completed</strong><span id="academyProgressPercent">0%</span></div><div class="academy-progress-track"><div id="academyProgressBar" class="academy-progress-bar"></div></div></div>
+        <div id="academyAccessMessage" class="notice" role="status">Checking your subscription access…</div>
+      </div>
+      <div class="academy-layout">
+        <div class="card">
+          <div class="card-heading"><h2>Course curriculum</h2><span class="small">18 core lessons</span></div>
+          <div id="academyLessonList" class="academy-lesson-list"><p class="small">Loading lessons…</p></div>
+        </div>
+        <div class="card academy-reader" id="academyReader">
+          <div class="academy-reader-empty"><div class="academy-reader-icon">▣</div><h2>Welcome to the Academy</h2><p>Select an unlocked lesson from the curriculum to begin learning.</p></div>
+        </div>
+      </div>
+      <div class="card academy-exclusive">
+        <div class="card-heading"><h2>Exclusive trading methodology</h2><span class="academy-pill">Coming Soon</span></div>
+        <p class="small">Three dedicated video slots are reserved for the exclusive strategy videos. They will become available after the creator uploads and publishes them.</p>
+        <div class="academy-video-slots">
+          <div><span>VIDEO 01</span><strong>Exclusive Strategy 1</strong><small>Coming Soon</small></div>
+          <div><span>VIDEO 02</span><strong>Exclusive Strategy 2</strong><small>Coming Soon</small></div>
+          <div><span>VIDEO 03</span><strong>Exclusive Strategy 3</strong><small>Coming Soon</small></div>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="mr-smeltah">
       <div class="card mr-chat-card">
         <div class="mr-chat-header">
@@ -723,7 +758,8 @@ function showPage(pageId) {
     analysis:"AI Market Analysis",
     risk:"Dominion Size Calculator",
     journal:"Trading Journal",
-    settings:"Settings"
+    settings:"Settings",
+    academy:"Pip Dominion Academy"
   };
   document.getElementById("pageTitle").textContent = titles[pageId] || "Pip Dominion AI";
 }
@@ -2090,6 +2126,74 @@ setInterval(refreshWatchlistQuotes, 90000);
 setupMarketChart();
 setInterval(loadMarketCandles, 300000);
 </script>
+<script>
+/* Pip Dominion Academy lesson library and subscription-aware access */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const curriculum=[
+  {title:"Candlestick Foundations",group:"Foundations",summary:"Understand candle anatomy, OHLC prices, bodies and wicks.",intro:"Candlesticks show how price behaved during a selected period. Each candle records the open, high, low and close. The body compares the open and close; the wicks show the extremes reached during that period.",points:["A bullish candle closes above its open; a bearish candle closes below its open.","A large body can show directional strength, but its meaning depends on location and surrounding structure.","Long wicks can show rejection or volatility; they are not automatic reversal signals.","Read candles at meaningful levels and in context rather than trading a candle shape alone."],practice:"Open a chart and identify five candles with large bodies and five with long wicks. Record what price did immediately afterwards and whether the location mattered."},
+  {title:"Market Structure",group:"Foundations",summary:"Identify swing highs, swing lows and directional structure.",intro:"Market structure describes the sequence of meaningful swing highs and swing lows. It helps you define whether price is generally advancing, declining or ranging.",points:["An uptrend commonly forms higher highs (HH) and higher lows (HL).","A downtrend commonly forms lower lows (LL) and lower highs (LH).","A range forms repeated reactions between boundaries without sustained directional progress.","Use clear swing points and avoid labelling every tiny fluctuation as a structural swing."],practice:"Mark the most recent clear swing high and swing low on a chart. Label the sequence HH, HL, LH or LL and state whether the market is trending or ranging."},
+  {title:"Break of Structure (BOS)",group:"Foundations",summary:"Recognise a structural break that supports continuation.",intro:"A Break of Structure is a move through a meaningful prior swing level in the direction of the existing structural trend. Traders use it as evidence that the current directional sequence may be continuing.",points:["In bullish structure, a decisive break above a meaningful swing high can indicate bullish BOS.","In bearish structure, a decisive break below a meaningful swing low can indicate bearish BOS.","Consider candle close, displacement and the importance of the broken swing.","A brief wick through a level without acceptance may be a liquidity event rather than a convincing structural break."],practice:"Find one bullish and one bearish BOS on historical charts. Mark the swing that was broken and note whether price displaced or quickly returned."},
+  {title:"Change of Character (CHOCH)",group:"Foundations",summary:"Spot an early potential shift in market behaviour.",intro:"Change of Character describes a break against the previous short-term structural direction that may warn of a transition. It is an alert to reassess, not proof that a full reversal has occurred.",points:["After a bearish sequence, a break above a relevant lower high may suggest a bullish shift.","After a bullish sequence, a break below a relevant higher low may suggest a bearish shift.","Look for follow-through, displacement and a meaningful higher-timeframe location.","Wait for additional confirmation when the break is weak or occurs in choppy conditions."],practice:"Locate a possible CHOCH and track whether it developed into a sustained reversal, a range or a failed break."},
+  {title:"Liquidity",group:"Liquidity and order flow",summary:"Understand where stop orders and resting liquidity may cluster.",intro:"In SMC analysis, liquidity refers to areas where orders may be concentrated. Traders often watch obvious highs, lows and equal-price levels because many participants may place stops around them.",points:["Buy-side liquidity is commonly discussed above notable highs.","Sell-side liquidity is commonly discussed below notable lows.","Equal highs, equal lows and clear swing points can attract attention as liquidity pools.","A liquidity level is a possible area of interest, not a guarantee that price will reach it."],practice:"Mark equal highs, equal lows and recent swing extremes. Observe which levels price approaches and how it reacts."},
+  {title:"Liquidity Sweeps",group:"Liquidity and order flow",summary:"Distinguish a sweep of a level from a confirmed reversal.",intro:"A liquidity sweep occurs when price trades beyond an obvious high or low and then rejects or returns. The move may trigger stops and collect orders, but the sweep alone does not confirm a reversal.",points:["A sweep above highs may be followed by bearish displacement; a sweep below lows may be followed by bullish displacement.","Look for a clear return or rejection rather than assuming every breakout is a sweep.","Combine the event with market structure, location and confirmation.","Avoid entering solely because price has taken a prior high or low."],practice:"Review three historical sweeps. Record the level taken, the reaction after the sweep and whether a valid structure shift followed."},
+  {title:"Displacement",group:"Liquidity and order flow",summary:"Read strong directional price movement and imbalance.",intro:"Displacement is a forceful move that moves price away from an area and may leave inefficient trading or imbalance. It can help distinguish a meaningful reaction from a weak fluctuation.",points:["Look for strong candles, limited overlap and clear movement away from the origin.","Displacement may create a Fair Value Gap.","Assess whether the move breaks meaningful structure or follows a liquidity event.","Do not equate candle size alone with institutional participation or certainty."],practice:"Find a strong impulsive move. Mark its origin, any imbalance and the structural level it displaced through."},
+  {title:"Order Blocks",group:"Liquidity and order flow",summary:"Identify potential institutional reaction zones using your SMC framework.",intro:"An order block is commonly marked as the final opposing candle or candle area before a strong displacement that breaks structure. It is a zone to monitor, not proof that unfilled institutional orders remain there.",points:["Define the candle or base consistently before marking the zone.","Give more weight to zones linked to clear displacement and a meaningful structural break.","Consider whether the zone is fresh, mitigated or invalidated by later price action.","Use a clear invalidation level and plan risk before considering an entry."],practice:"Mark one bullish and one bearish order block that precedes displacement. Note the associated structure break and later revisit."},
+  {title:"Fair Value Gaps (FVG)",group:"Imbalances and zones",summary:"Recognise a three-candle price imbalance and its boundaries.",intro:"A Fair Value Gap is commonly identified in a three-candle sequence when the first and third candles' wicks do not overlap, leaving an imbalance between them.",points:["A bullish FVG forms when the third candle's low is above the first candle's high.","A bearish FVG forms when the third candle's high is below the first candle's low.","Mark the gap boundaries precisely and note whether price has partially or fully revisited it.","An FVG is not automatically an entry; context, structure and risk still matter."],practice:"Find three bullish and three bearish FVGs. Mark their upper and lower boundaries and observe how price reacts on revisits."},
+  {title:"Inversion Fair Value Gaps (IFVG)",group:"Imbalances and zones",summary:"Study how a failed imbalance may become a reaction zone.",intro:"An Inversion Fair Value Gap is an FVG that price moves through and later approaches from the opposite side, where the former imbalance may act as a potential support or resistance area.",points:["Identify the original FVG before considering an inversion.","Look for a decisive move through the gap rather than a minor wick.","Watch the retest from the opposite side and assess whether price accepts or rejects the zone.","Confirm with structure and risk controls; not every crossed FVG becomes a useful IFVG."],practice:"Find a historical FVG that price crossed. Mark the later retest and record whether it acted as a reaction zone."},
+  {title:"Breaker Blocks",group:"Imbalances and zones",summary:"Understand a failed order-block area that may reverse its role.",intro:"A breaker block is generally described as a former order-block area that fails and is later revisited from the opposite direction. Traders may watch the zone for a possible role reversal.",points:["Start with a clearly defined prior order block.","Observe whether price invalidates it with meaningful displacement.","Mark the relevant zone and assess a later retest from the opposite side.","Avoid labelling every broken candle zone a breaker; require a coherent structural story."],practice:"Find one candidate bullish or bearish breaker. Explain the original zone, the failure and the later retest."},
+  {title:"Supply and Demand Zones",group:"Imbalances and zones",summary:"Map areas where strong selling or buying previously originated.",intro:"Supply and demand zones are price areas associated with a strong departure, where selling or buying pressure may have been concentrated. Their usefulness depends on the quality of the departure and later price behaviour.",points:["A demand zone is an area from which price moved strongly upward.","A supply zone is an area from which price moved strongly downward.","Prefer clear bases followed by decisive movement and meaningful context.","Track retests and invalidation; zones can weaken after repeated visits."],practice:"Mark one supply and one demand zone. Compare the strength of the departure and count subsequent retests."},
+  {title:"Premium and Discount",group:"Execution and context",summary:"Use a dealing range to frame relatively expensive and inexpensive prices.",intro:"Premium and discount analysis divides a chosen dealing range around its equilibrium (50% midpoint). It provides context for where price sits within that range; it does not independently create a trade signal.",points:["Choose a relevant swing high and swing low to define the dealing range.","The area above equilibrium is commonly called premium; below it is discount.","For bullish ideas, traders often seek discount locations; for bearish ideas, premium locations.","Reassess the range when meaningful structure changes; avoid choosing endpoints just to justify a bias."],practice:"Select a clear dealing range, draw its 50% midpoint and label premium and discount. Explain why the range is relevant."},
+  {title:"Multi-Timeframe Analysis",group:"Execution and context",summary:"Align higher-timeframe context with lower-timeframe execution.",intro:"Multi-timeframe analysis uses a higher timeframe to establish broad context and a lower timeframe to refine an entry. The goal is consistency, not collecting conflicting signals from every chart.",points:["Start with a higher timeframe to identify major structure and important zones.","Use an intermediate timeframe to refine the active dealing range and liquidity context.","Use a lower timeframe for a defined entry trigger and invalidation.","If timeframes conflict or the setup is unclear, reduce risk or wait."],practice:"Analyse one instrument on a higher, intermediate and entry timeframe. Write one sentence describing the role of each."},
+  {title:"Trading Sessions and Timing",group:"Execution and context",summary:"Understand how session activity can affect volatility and liquidity.",intro:"Market activity changes through the day as major financial centres open and close. Session timing can influence volatility, spreads and the speed of price movement, but no session guarantees a profitable setup.",points:["Know the main regional trading sessions and their overlap periods.","Check the economic calendar for high-impact releases before trading.","Expect spreads and volatility to change around news, rollovers and thin-liquidity periods.","Use your broker's server time and local time correctly; daylight-saving changes can shift session conversions."],practice:"For five trading days, record your instrument's volatility, spread and setup quality by session. Compare observations rather than assuming one session is always best."},
+  {title:"SMC Entry Models",group:"Execution and context",summary:"Combine structure, liquidity and your permitted entry zones into a repeatable model.",intro:"A strong entry model defines the conditions that must be present before a trade is considered. For this Academy, focus on your four approved entry areas: order block, Fair Value Gap, supply zone or demand zone.",points:["Establish higher-timeframe bias and a meaningful location first.","Look for a liquidity event or structural confirmation where appropriate.","Choose one clearly defined OB, FVG, supply or demand zone for the entry.","Define entry, stop-loss, targets and invalidation before execution; stand aside if the setup is incomplete."],practice:"Write a checklist for one entry model and replay ten examples, including failed setups and no-trade cases."},
+  {title:"Risk Management",group:"Execution and discipline",summary:"Protect capital through planned risk, position sizing and disciplined exits.",intro:"Risk management determines how much capital is exposed when a trade is wrong. A good setup can still lose, so position size and stop placement must be planned before entry.",points:["Choose a fixed percentage or cash amount to risk before entering.","Calculate position size from account equity, stop distance and instrument contract specifications.","Never widen a stop simply to avoid accepting a planned loss.","Account for spread, commission, slippage and correlated exposure; avoid risking more than your plan allows."],practice:"Calculate position size for three different stop distances while keeping the cash risk constant. Verify the result against your broker's contract specifications."},
+  {title:"Trading Journal and Performance Review",group:"Execution and discipline",summary:"Record decisions, review outcomes and improve through evidence.",intro:"A trading journal turns individual trades into useful feedback. Record the reason for entry, market conditions, risk, execution and result so you can identify repeatable strengths and mistakes.",points:["Capture the setup, timeframe, entry model, entry, stop, targets and risk before or immediately after execution.","Record screenshots or notes about market conditions and emotional discipline where useful.","Review results in R multiples and by setup type, session and market regime.","Use a meaningful sample size; do not change a strategy based on one or two trades."],practice:"Create a review template and analyse your last ten trades. Identify one behaviour to keep and one measurable improvement to test."}
+ ];
+ const planLimits={starter:4,advanced:8,professional:12,elite:18,enterprise:18};
+ let maxUnlocked=0,completed=new Set(),activeLesson=0,progressKey="pipDominionAcademyProgressV1";
+ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function updateProgress(){const count=completed.size,percent=Math.round(count/18*100);$("academyProgressText").textContent=count+" of 18 lessons completed";$("academyProgressPercent").textContent=percent+"%";$("academyProgressBar").style.width=percent+"%";}
+ function renderList(){
+  $("academyLessonList").innerHTML=curriculum.map((lesson,i)=>{const n=i+1,unlocked=n<=maxUnlocked,done=completed.has(n);return '<button type="button" class="academy-lesson '+(done?"done":"")+'" data-academy-lesson="'+n+'" '+(unlocked?"":"disabled")+'><span class="academy-lesson-number">'+(done?"✓":String(n).padStart(2,"0"))+'</span><span class="academy-lesson-copy"><strong>'+esc(lesson.title)+'</strong><small>'+esc(lesson.group)+' · '+esc(lesson.summary)+'</small></span><span class="academy-lesson-state">'+(done?"Complete":unlocked?"Open":"Locked")+'</span></button>';}).join("");
+ }
+ function renderLesson(n){
+  const lesson=curriculum[n-1];if(!lesson||n>maxUnlocked)return;
+  activeLesson=n;
+  $("academyReader").innerHTML='<div class="academy-lesson-meta">LESSON '+String(n).padStart(2,"0")+' · '+esc(lesson.group)+'</div><h2>'+esc(lesson.title)+'</h2><p>'+esc(lesson.intro)+'</p><h3>Key concepts</h3><ul>'+lesson.points.map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul><div class="notice"><strong>Practical exercise</strong><br>'+esc(lesson.practice)+'</div><button type="button" class="action-btn academy-complete-btn" id="academyCompleteButton">'+(completed.has(n)?"Mark as not completed":"Mark lesson complete")+'</button><p class="small">Your completion progress is currently saved in this browser on this device.</p>';
+  $("academyCompleteButton").addEventListener("click",()=>{if(completed.has(n))completed.delete(n);else completed.add(n);localStorage.setItem(progressKey,JSON.stringify([...completed]));updateProgress();renderList();renderLesson(n);});
+ }
+ async function loadAccess(){
+  $("academyPlanBadge").textContent="Checking access…";
+  try{
+   const {data}=await window.pipDominionSupabase.auth.getSession();
+   const userId=data.session?.user?.id||"guest";
+   progressKey="pipDominionAcademyProgressV1_"+userId;
+   try{const saved=JSON.parse(localStorage.getItem(progressKey)||"[]");completed=new Set(Array.isArray(saved)?saved.filter(n=>Number.isInteger(n)&&n>=1&&n<=18):[]);}catch(e){completed=new Set();}
+   const response=await window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/subscriptions/me",{cache:"no-store"});
+   const result=await response.json();if(!response.ok)throw new Error(result.detail||"Could not verify Academy access.");
+   const subscriptions=Array.isArray(result.subscriptions)?result.subscriptions:[];
+   const active=subscriptions.find(x=>x.status==="active");
+   const plan=String(active?.plan_code||"").toLowerCase();
+   maxUnlocked=planLimits[plan]||0;
+   $("academyPlanBadge").textContent=active?plan.charAt(0).toUpperCase()+plan.slice(1)+" access":"No active plan";
+   $("academyAccessMessage").textContent=active?"Your "+plan+" subscription unlocks lessons 1–"+maxUnlocked+". Upgrade your subscription to unlock additional lessons.":"An active Pip Dominion subscription is required to unlock Academy lessons. Visit Subscriptions to view the available packages.";
+  }catch(error){
+   maxUnlocked=0;
+   $("academyPlanBadge").textContent="Access unavailable";
+   $("academyAccessMessage").textContent="We couldn't verify your Academy access. Please sign in and try again. "+(error.message||"");
+  }
+  updateProgress();renderList();
+  const firstUnlocked=curriculum.findIndex((x,i)=>i+1<=maxUnlocked);
+  if(firstUnlocked>=0)renderLesson(firstUnlocked+1);
+  else $("academyReader").innerHTML='<div class="academy-reader-empty"><div class="academy-reader-icon">▣</div><h2>Unlock your Academy lessons</h2><p>Choose a Pip Dominion subscription to access the structured SMC curriculum.</p><button type="button" class="action-btn" id="academyViewPlans">View subscription plans</button></div>';
+  const viewPlans=$("academyViewPlans");if(viewPlans)viewPlans.addEventListener("click",()=>showPage("subscriptions"));
+ }
+ $("academyLessonList").addEventListener("click",e=>{const button=e.target.closest("[data-academy-lesson]");if(!button||button.disabled)return;renderLesson(Number(button.dataset.academyLesson));});
+ document.querySelector('[data-page="academy"]').addEventListener("click",loadAccess);
+})();
+</script>
+
 <script>
 
 const mrSmeltahHistory = [];
