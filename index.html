@@ -499,9 +499,9 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       <div class="card">
         <div class="card-heading">
           <h2>Dominion Forex Calendar</h2>
-          <span class="small" id="calendarStatus">Ready to load US releases</span>
+          <span class="small" id="calendarStatus">Ready to load upcoming events</span>
         </div>
-        <p class="small">High-impact US CPI, PPI, Nonfarm Payrolls and FOMC events. Times are displayed in your browser's local timezone.</p>
+        <p class="small">Upcoming economic releases, central-bank decisions, speeches and holidays for USD, EUR, GBP, JPY, AUD, NZD, CAD, CHF and CNY. Times are displayed in your browser's local timezone.</p>
         <div class="chart-toolbar" style="margin-top:14px">
           <label>From <input type="date" id="calendarFrom" style="padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text)"></label>
           <label>To <input type="date" id="calendarTo" style="padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text)"></label>
@@ -512,9 +512,9 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
           <p class="small">Open this page and load the calendar to view scheduled releases.</p>
         </div>
         <div class="notice">
-          <strong>Forecast and signal transparency:</strong> XOOMAR supplies actual and previous figures, but not consensus forecasts. Dominion Forex Calendar will not invent forecasts or issue a BUY/SELL confidence signal from incomplete event data. Gold reaction and scenario analysis will be added only when the required evidence is available.
+          <strong>Calendar data transparency:</strong> The free ShowMyTrades feed provides scheduled events and forecast, previous and actual values where available. Missing values remain blank; Pip Dominion AI does not invent figures or treat calendar events as BUY/SELL signals.
         </div>
-        <p class="small" style="margin-top:12px">Data: <a href="https://xoomar.com/markets/calendar" target="_blank" rel="noopener">XOOMAR US Economic Calendar</a>. Release dates and figures are sourced from the agencies listed by XOOMAR.</p>
+        <p class="small" style="margin-top:12px">Data: <a href="https://showmytrades.com/tools/economic-calendar" target="_blank" rel="noopener noreferrer">Economic calendar by ShowMyTrades</a>. The provider states that dates are cross-checked against official publishers and other public calendars; schedules can still change.</p>
       </div>
     </section>
 
@@ -941,7 +941,7 @@ const calendarDateString = date => {
   return local.toISOString().slice(0,10);
 };
 if (calendarFrom && calendarTo) {
-  calendarFrom.value = calendarDateString(new Date(calendarToday.getTime() - 7*86400000));
+  calendarFrom.value = calendarDateString(calendarToday);
   calendarTo.value = calendarDateString(new Date(calendarToday.getTime() + 30*86400000));
 }
 function calendarEscape(value) {
@@ -953,10 +953,10 @@ function calendarNumber(value, unit) {
 }
 function renderCalendar(payload) {
   const events = Array.isArray(payload.data) ? payload.data : [];
-  calendarSummary.textContent = events.length + " selected high-impact US releases found. Provider updated: " +
+  calendarSummary.textContent = events.length + " upcoming economic events across 9 major currencies. Times are shown in your browser's local timezone. Provider updated: " +
     (payload.updatedAt ? new Date(payload.updatedAt).toLocaleString() : "not supplied") + ".";
   if (!events.length) {
-    calendarEvents.innerHTML = '<p class="small">No matching CPI, PPI, Nonfarm Payrolls or FOMC events were found in this date range.</p>';
+    calendarEvents.innerHTML = '<p class="small">No scheduled events were found in this date range. Try widening the dates.</p>';
     return;
   }
   const sorted = [...events].sort((a,b) => new Date(a.scheduledAt)-new Date(b.scheduledAt));
@@ -964,16 +964,17 @@ function renderCalendar(payload) {
     const date = event.scheduledAt ? new Date(event.scheduledAt).toLocaleString() : "Time not supplied";
     const actual = calendarNumber(event.actual,event.unit);
     const previous = calendarNumber(event.previous,event.unit);
-    const forecast = event.forecast === null || event.forecast === undefined ? "Not supplied by XOOMAR" : calendarNumber(event.forecast,event.unit);
-    const link = event.canonicalUrl ? '<a href="' + calendarEscape(event.canonicalUrl) + '" target="_blank" rel="noopener">Release details</a>' : "";
+    const forecast = calendarNumber(event.forecast,event.unit);
+    const currency = event.currency ? ' · ' + calendarEscape(event.currency) : '';
+    const status = event.status && event.status !== "scheduled" ? ' · ' + calendarEscape(event.status.toUpperCase()) : '';
+    const confidence = event.confidence ? ' · Date confidence: ' + calendarEscape(event.confidence.replace(/_/g," ")) : '';
     return '<div class="card" style="padding:14px">' +
-      '<div class="card-heading"><strong>' + calendarEscape(event.eventName) + '</strong><span class="small">' + calendarEscape(event.importance || "high").toUpperCase() + '</span></div>' +
-      '<div class="small">' + calendarEscape(date) + (event.periodLabel ? ' · ' + calendarEscape(event.periodLabel) : '') + '</div>' +
+      '<div class="card-heading"><strong>' + calendarEscape(event.eventName) + '</strong><span class="small">' + calendarEscape((event.importance || "low").toUpperCase()) + currency + '</span></div>' +
+      '<div class="small">' + calendarEscape(date) + (event.periodLabel ? ' · ' + calendarEscape(event.periodLabel) : '') + status + confidence + '</div>' +
       '<div class="trade-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">' +
       '<div class="trade-item"><span>Previous</span><strong>' + previous + '</strong></div>' +
       '<div class="trade-item"><span>Consensus forecast</span><strong>' + forecast + '</strong></div>' +
-      '<div class="trade-item"><span>Actual</span><strong>' + actual + '</strong></div></div>' +
-      '<div class="small" style="margin-top:8px">' + link + '</div></div>';
+      '<div class="trade-item"><span>Actual</span><strong>' + actual + '</strong></div></div></div>';
   }).join("") + '</div>';
 }
 async function loadEconomicCalendar() {
@@ -983,15 +984,22 @@ async function loadEconomicCalendar() {
     calendarStatus.textContent = "Choose a valid date range.";
     return;
   }
-  calendarStatus.textContent = "Loading XOOMAR calendar…";
-  calendarEvents.innerHTML = '<p class="small">Retrieving high-impact US releases…</p>';
+  const maxDate = new Date();
+  maxDate.setHours(0,0,0,0);
+  maxDate.setDate(maxDate.getDate() + 30);
+  if (new Date(to + "T00:00:00") > maxDate) {
+    calendarStatus.textContent = "The free calendar supports events up to 30 days ahead.";
+    return;
+  }
+  calendarStatus.textContent = "Loading free global forex calendar…";
+  calendarEvents.innerHTML = '<p class="small">Retrieving upcoming events across the major currencies…</p>';
   try {
-    const url = API_BASE_URL + "/api/calendar/us?from_date=" + encodeURIComponent(from) + "&to_date=" + encodeURIComponent(to);
+    const url = API_BASE_URL + "/api/calendar?from_date=" + encodeURIComponent(from) + "&to_date=" + encodeURIComponent(to);
     const response = await fetch(url, {cache:"no-store"});
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.detail || "Calendar request failed (HTTP " + response.status + ").");
     renderCalendar(payload);
-    calendarStatus.textContent = "Connected to XOOMAR · refreshed " + new Date().toLocaleTimeString();
+    calendarStatus.textContent = "Connected to ShowMyTrades · refreshed " + new Date().toLocaleTimeString();
   } catch (error) {
     calendarStatus.textContent = "Calendar unavailable: " + error.message;
     calendarEvents.innerHTML = '<p class="small">Could not load the calendar. Please try again later.</p>';
