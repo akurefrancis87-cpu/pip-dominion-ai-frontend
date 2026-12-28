@@ -947,8 +947,8 @@ if (calendarFrom && calendarTo) {
 function calendarEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
-function calendarNumber(value, unit) {
-  if (value === null || value === undefined || value === "") return "Not released";
+function calendarNumber(value, unit, emptyLabel) {
+  if (value === null || value === undefined || value === "") return emptyLabel || "Not available";
   return calendarEscape(value) + (unit ? " " + calendarEscape(unit) : "");
 }
 function renderCalendar(payload) {
@@ -962,9 +962,9 @@ function renderCalendar(payload) {
   const sorted = [...events].sort((a,b) => new Date(a.scheduledAt)-new Date(b.scheduledAt));
   calendarEvents.innerHTML = '<div style="display:grid;gap:12px">' + sorted.map(event => {
     const date = event.scheduledAt ? new Date(event.scheduledAt).toLocaleString() : "Time not supplied";
-    const actual = calendarNumber(event.actual,event.unit);
-    const previous = calendarNumber(event.previous,event.unit);
-    const forecast = calendarNumber(event.forecast,event.unit);
+    const actual = calendarNumber(event.actual,event.unit,"Pending release");
+    const previous = calendarNumber(event.previous,event.unit,"Not supplied");
+    const forecast = calendarNumber(event.forecast,event.unit,"Not supplied");
     const currency = event.currency ? ' · ' + calendarEscape(event.currency) : '';
     const status = event.status && event.status !== "scheduled" ? ' · ' + calendarEscape(event.status.toUpperCase()) : '';
     const confidence = event.confidence ? ' · Date confidence: ' + calendarEscape(event.confidence.replace(/_/g," ")) : '';
