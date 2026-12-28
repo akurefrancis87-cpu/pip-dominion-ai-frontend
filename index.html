@@ -325,6 +325,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       <button data-page="risk">◉ Dominion Size Calculator</button>
       <button data-page="journal">▤ Trading Journal</button>
       <button data-page="academy">▣ Pip Dominion Academy</button>
+      <button data-page="how-to-use">ⓘ How to Use</button>
       <button data-page="mr-smeltah">✦ Mr.Smeltah</button>
       <button data-page="settings">⚙ Settings</button>
       <button data-page="subscriptions">♙ Subscriptions</button>
@@ -622,6 +623,44 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
       </div>
     </section>
 
+    <section class="page" id="how-to-use">
+      <div class="card academy-hero">
+        <div class="card-heading"><div><h2>How to Use Pip Dominion AI</h2><p class="small">A practical guide to the dashboard and its trading tools</p></div><span class="academy-pill">User guide</span></div>
+        <p class="academy-intro">Follow this guide to understand what each section does, what information you need to provide, and how to interpret the results. Pip Dominion AI is a decision-support and learning platform; it does not guarantee profitable trades.</p>
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">
+        <article class="card"><div class="card-heading"><h2>1. Dashboard and market chart</h2><span class="academy-pill">Overview</span></div>
+          <ol><li>Sign in to your Pip Dominion AI account.</li><li>Open Dashboard to view the market chart and available market information.</li><li>Choose the market and timeframe using the chart controls.</li><li>Use the chart tools to inspect price action. Market quotes are informational and may differ from your broker's executable prices.</li></ol>
+        </article>
+        <article class="card"><div class="card-heading"><h2>2. Markets</h2><span class="academy-pill">Watchlist</span></div>
+          <ol><li>Open Markets to view supported instruments and their available quotes.</li><li>Select an instrument to inspect its market information or chart.</li><li>Check the quote timestamp and your broker's price before placing a trade.</li></ol>
+        </article>
+        <article class="card"><div class="card-heading"><h2>3. AI Chart Analyzer</h2><span class="academy-pill">Chart workflow</span></div>
+          <ol><li>Open AI Analysis.</li><li>Take a clear screenshot of your MT4 or MT5 chart, with the symbol, timeframe and price scale visible.</li><li>Select the platform and enter the symbol and timeframe if they are not clear in the screenshot.</li><li>In the current free manual-assisted mode, enter the visible trade details requested by the calculator. The screenshot preview is kept on your device; it is not automatically interpreted by vision AI in this mode.</li><li>Review the calculated entry, stop-loss and take-profit levels, then independently verify the setup before trading.</li></ol>
+          <div class="notice"><strong>Important:</strong> The current manual-assisted calculator calculates trade levels from the values you enter. It does not confirm that a BUY or SELL setup exists, and its calculations are not an AI-generated chart signal.</div>
+        </article>
+        <article class="card"><div class="card-heading"><h2>4. Dominion Size Calculator</h2><span class="academy-pill">Risk planning</span></div>
+          <ol><li>Open the size calculator.</li><li>Choose the instrument and account currency.</li><li>Enter your account balance, risk percentage and stop-loss distance.</li><li>Review the estimated position size and risk amount. Confirm contract specifications with your broker.</li></ol>
+        </article>
+        <article class="card"><div class="card-heading"><h2>5. Forex calendar</h2><span class="academy-pill">News awareness</span></div>
+          <ol><li>Open Dominion Forex Calendar.</li><li>Review upcoming economic releases and their scheduled times.</li><li>Check the official release and your local time before making decisions. Consider reducing exposure around high-impact news.</li></ol>
+        </article>
+        <article class="card"><div class="card-heading"><h2>6. Trading Journal</h2><span class="academy-pill">Review</span></div>
+          <ol><li>Record each trade and its setup.</li><li>Include entry, stop-loss, target, risk and outcome where the journal fields allow.</li><li>Review whether you followed your plan and look for repeated mistakes.</li></ol>
+        </article>
+        <article class="card"><div class="card-heading"><h2>7. Pip Dominion Academy</h2><span class="academy-pill">Learning</span></div>
+          <ol><li>Open the Academy and check the lessons unlocked by your active subscription.</li><li>Select a lesson to read its explanation and view its teaching illustration.</li><li>Complete the practical exercise and mark the lesson complete when finished.</li><li>Your current lesson-completion progress is saved in this browser on this device.</li></ol>
+        </article>
+        <article class="card"><div class="card-heading"><h2>8. Mr.Smeltah assistant</h2><span class="academy-pill">Help</span></div>
+          <ol><li>Open Mr.Smeltah to ask questions about using the platform or understanding trading concepts.</li><li>You can attach a chart screenshot for discussion.</li><li>Do not treat a chat response as a guaranteed trade signal. Verify important information independently.</li></ol>
+        </article>
+        <article class="card"><div class="card-heading"><h2>9. Subscriptions and payments</h2><span class="academy-pill">Account access</span></div>
+          <ol><li>Open Subscriptions to review the available plans and their listed limits.</li><li>Select a plan and billing period to see the payment instructions.</li><li>For manual payment, submit the transaction reference requested by the form and wait for administrator review.</li><li>Access is not active until the payment request has been approved and your subscription is shown as active.</li></ol>
+        </article>
+      </div>
+      <div class="card" style="margin-top:14px"><h2>Before placing any trade</h2><ul><li>Verify the instrument, direction, entry, stop-loss and take-profit on your broker platform.</li><li>Check spread, volatility, market hours and upcoming news.</li><li>Risk only an amount you can afford to lose. Never assume an analysis or calculation guarantees an outcome.</li><li>If information is missing or unclear, do not force a trade.</li></ul><p class="small">Some features may change as development continues. This guide describes the current dashboard workflow and clearly identifies the present manual-assisted Chart Analyzer limitation.</p></div>
+    </section>
+
     <section class="page" id="mr-smeltah">
       <div class="card mr-chat-card">
         <div class="mr-chat-header">
@@ -776,7 +815,8 @@ function showPage(pageId) {
     risk:"Dominion Size Calculator",
     journal:"Trading Journal",
     settings:"Settings",
-    academy:"Pip Dominion Academy"
+    academy:"Pip Dominion Academy",
+    "how-to-use":"How to Use Pip Dominion AI"
   };
   document.getElementById("pageTitle").textContent = titles[pageId] || "Pip Dominion AI";
 }
