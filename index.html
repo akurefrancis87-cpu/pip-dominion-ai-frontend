@@ -500,6 +500,26 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
         <div class="card"><div class="card-label">Trading symbol</div><div class="card-value">XAUUSD</div><div class="card-note">Gold only</div></div>
         <div class="card"><div class="card-label">Bot mode</div><div class="card-value" id="botModeStatus">DISABLED</div><div class="card-note">Demo testing before any live use</div></div>
       </div>
+      <div class="card" style="margin-top:17px">
+        <div class="card-heading"><div><h2>Demo trading workspace</h2><p class="small">Operate and monitor your demo trials from Pip Dominion AI</p></div><span class="academy-pill" id="demoWorkspaceMode">DEMO · LOCKED</span></div>
+        <div class="grid stats">
+          <div class="card"><div class="card-label">Live balance</div><div class="card-value" id="mt5LiveBalance">—</div><div class="card-note">Waiting for verified account data</div></div>
+          <div class="card"><div class="card-label">Equity</div><div class="card-value" id="mt5LiveEquity">—</div><div class="card-note">Broker account value</div></div>
+          <div class="card"><div class="card-label">XAUUSD bid / ask</div><div class="card-value" id="mt5LiveQuote">— / —</div><div class="card-note">Live broker quote, not estimated</div></div>
+          <div class="card"><div class="card-label">Open positions</div><div class="card-value" id="mt5OpenPositions">— / 5</div><div class="card-note">XAUUSD only</div></div>
+        </div>
+        <div class="chart-toolbar" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button type="button" class="action-btn" id="refreshDemoWorkspace">Refresh account data</button>
+          <button type="button" class="action-btn" id="startDemoBot" disabled title="Available after broker connection and safety checks">Start demo bot</button>
+          <button type="button" class="action-btn" id="pauseDemoBot" disabled>Pause bot</button>
+          <button type="button" class="action-btn" id="closeDemoPositions" disabled>Close demo positions</button>
+        </div>
+        <div class="notice" id="demoWorkspaceMessage" role="status">Account values and controls will activate only after the secure connection is verified. No demo trades can be placed yet.</div>
+        <div style="overflow-x:auto;margin-top:12px">
+          <h3>Open XAUUSD positions</h3>
+          <div id="mt5PositionsTable" class="analysis-box">No verified position data received.</div>
+        </div>
+      </div>
       <div class="grid section-grid">
         <div class="card">
           <div class="card-heading"><h2>Connection and test checklist</h2><span class="small">Integration stages</span></div>
@@ -845,17 +865,30 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
  window.pipDominionRefreshMt5Status=async function(){
   const panel=document.getElementById("mt5BridgeReadiness");
   if(!panel)return;
+  const workspace=document.getElementById("demoWorkspaceMessage");
   try{
     const response=await window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/mt5/connection/status",{cache:"no-store"});
     const result=await response.json();
-    if(!response.ok)throw new Error(result.detail||"Could not check MT5 bridge readiness.");
-    panel.textContent=result.message+" Trading remains disabled until the terminal is securely connected and verified.";
+    if(!response.ok)throw new Error(result.detail||"Could not check demo account readiness.");
+    panel.textContent=(result.message||"Account connection is not yet verified.")+" Trading controls remain locked until live account and quote checks pass.";
     const account=document.getElementById("botAccountStatus");
     if(account)account.textContent=result.terminal_connected?"Connected":"Bridge pending";
+    const mode=document.getElementById("demoWorkspaceMode");
+    if(mode)mode.textContent=result.terminal_connected?"DEMO · VERIFYING":"DEMO · LOCKED";
+    if(workspace)workspace.textContent=result.terminal_connected?"Connection detected. Account, quote and position verification is still required before controls unlock.":"The demo account is configured, but live account data has not been verified. Trading controls remain locked.";
   }catch(error){
-    panel.textContent="Unable to verify bridge readiness: "+(error.message||"Please retry after signing in.");
+    const message="Unable to verify demo account readiness: "+(error.message||"Please retry after signing in.");
+    panel.textContent=message;
+    if(workspace)workspace.textContent=message;
   }
 };
+function refreshDemoWorkspace(){
+  if(window.pipDominionRefreshMt5Status)window.pipDominionRefreshMt5Status();
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  const refresh=document.getElementById("refreshDemoWorkspace");
+  if(refresh)refresh.addEventListener("click",refreshDemoWorkspace);
+});
 window.pipDominionVerifyBackendSession=async function(){
   const status=el("connectionStatus");
   try{
