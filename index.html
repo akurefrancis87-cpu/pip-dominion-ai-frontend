@@ -510,7 +510,16 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
             <div class="analysis-line"><strong>4. Demo execution verification:</strong> Pending bridge and terminal setup.</div>
             <div class="analysis-line"><strong>5. Live trading:</strong> Locked during development.</div>
           </div>
-          <div class="notice">The website cannot directly control an MT5 desktop terminal by itself. The Expert Advisor must run inside MT5 and communicate securely with the Pip Dominion backend. We will verify the demo account and test order handling before enabling any automated entries.</div>
+          <div class="notice">The website cannot directly control an MT5 desktop terminal by itself. A hosted MT5 terminal bridge must run securely and communicate with the Pip Dominion backend. Your broker password must never be entered into ordinary dashboard fields or sent in chat.</div>
+          <div class="trade-grid">
+            <div class="trade-item"><span>Selected broker</span><strong>PU Prime</strong></div>
+            <div class="trade-item"><span>MT5 server</span><strong>PUPrime-Demo</strong></div>
+            <div class="trade-item"><span>Account type</span><strong>Prime Demo</strong></div>
+            <div class="trade-item"><span>Demo balance</span><strong>$1,000 USD</strong></div>
+            <div class="trade-item"><span>Leverage</span><strong>1:100</strong></div>
+            <div class="trade-item"><span>Maximum open trades</span><strong>5</strong></div>
+          </div>
+          <div class="notice" id="mt5BridgeReadiness" role="status">Checking secure bridge readiness…</div>
         </div>
         <div class="card">
           <div class="card-heading"><h2>Bot safety settings</h2><span class="small">Current design</span></div>
@@ -833,7 +842,21 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
   headers.set("Authorization","Bearer "+token);
   return fetch(url,{...options,headers});
  };
- window.pipDominionVerifyBackendSession=async function(){
+ window.pipDominionRefreshMt5Status=async function(){
+  const panel=document.getElementById("mt5BridgeReadiness");
+  if(!panel)return;
+  try{
+    const response=await window.pipDominionAuthenticatedFetch(API_BASE_URL+"/api/mt5/connection/status",{cache:"no-store"});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.detail||"Could not check MT5 bridge readiness.");
+    panel.textContent=result.message+" Trading remains disabled until the terminal is securely connected and verified.";
+    const account=document.getElementById("botAccountStatus");
+    if(account)account.textContent=result.terminal_connected?"Connected":"Bridge pending";
+  }catch(error){
+    panel.textContent="Unable to verify bridge readiness: "+(error.message||"Please retry after signing in.");
+  }
+};
+window.pipDominionVerifyBackendSession=async function(){
   const status=el("connectionStatus");
   try{
    const response=await window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/mt5/auth-check",{cache:"no-store"});
@@ -848,7 +871,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
    return null;
   }
  };
- function enter(user){document.body.classList.add("authenticated");el("signedInUser").textContent=user.user_metadata?.full_name||user.email||"Signed in";window.pipDominionVerifyBackendSession();}
+ function enter(user){document.body.classList.add("authenticated");el("signedInUser").textContent=user.user_metadata?.full_name||user.email||"Signed in";window.pipDominionVerifyBackendSession();window.pipDominionRefreshMt5Status();}
  function leave(){document.body.classList.remove("authenticated");el("signedInUser").textContent="";}
  document.querySelectorAll("[data-toggle-password]").forEach(b=>b.addEventListener("click",()=>{const f=el(b.dataset.togglePassword),show=f.type==="password";f.type=show?"text":"password";b.textContent=show?"Hide":"Show";}));
  el("authModeToggle").addEventListener("click",()=>setMode(mode==="register"?"login":"register"));
