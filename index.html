@@ -872,10 +872,35 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
     if(!response.ok)throw new Error(result.detail||"Could not check demo account readiness.");
     panel.textContent=(result.message||"Account connection is not yet verified.")+" Trading controls remain locked until live account and quote checks pass.";
     const account=document.getElementById("botAccountStatus");
-    if(account)account.textContent=result.terminal_connected?"Connected":"Bridge pending";
+    if(account)account.textContent=result.terminal_connected?"Terminal detected · verifying data":"Bridge pending";
     const mode=document.getElementById("demoWorkspaceMode");
     if(mode)mode.textContent=result.terminal_connected?"DEMO · VERIFYING":"DEMO · LOCKED";
-    if(workspace)workspace.textContent=result.terminal_connected?"Connection detected. Account, quote and position verification is still required before controls unlock.":"The demo account is configured, but live account data has not been verified. Trading controls remain locked.";
+    if(!result.terminal_connected){
+      if(workspace)workspace.textContent=result.message||"Demo execution service is not connected. Trading controls remain locked.";
+      return;
+    }
+    const [accountResponse,quoteResponse,positionsResponse]=await Promise.all([
+      window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/mt5/demo/account",{cache:"no-store"}),
+      window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/mt5/demo/quote",{cache:"no-store"}),
+      window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/mt5/demo/positions",{cache:"no-store"})
+    ]);
+    if(!accountResponse.ok||!quoteResponse.ok||!positionsResponse.ok)throw new Error("The demo terminal is detected, but account, quote or position verification failed.");
+    const [accountData,quoteData,positionsData]=await Promise.all([accountResponse.json(),quoteResponse.json(),positionsResponse.json()]);
+    if(accountData.server!=="PUPrime-Demo"||accountData.demo!==true||quoteData.symbol!=="XAUUSD")throw new Error("Demo account safety verification failed.");
+    const money=v=>Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+    const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
+    set("mt5LiveBalance",accountData.currency+" "+money(accountData.balance));
+    set("mt5LiveEquity",accountData.currency+" "+money(accountData.equity));
+    set("mt5LiveQuote",money(quoteData.bid)+" / "+money(quoteData.ask));
+    set("mt5OpenPositions",String(positionsData.count)+" / 5");
+    const table=document.getElementById("mt5PositionsTable");
+    if(table){
+      if(!positionsData.positions.length)table.textContent="No open XAUUSD positions.";
+      else table.innerHTML="<div class='analysis-line'><strong>Ticket · Side · Volume · Entry · Current · P/L</strong></div>"+positionsData.positions.map(p=>"<div class='analysis-line'>"+[p.ticket,p.type===0?"BUY":"SELL",p.volume,money(p.price_open),money(p.price_current),accountData.currency+" "+money(p.profit)].join(" · ")+"</div>").join("");
+    }
+    set("botAccountStatus","PU Prime demo verified");
+    set("demoWorkspaceMode","DEMO · DATA VERIFIED");
+    if(workspace)workspace.textContent="Demo account, XAUUSD quote and positions verified. Automated trading remains locked until execution safeguards and a controlled demo-order test are approved.";
   }catch(error){
     const message="Unable to verify demo account readiness: "+(error.message||"Please retry after signing in.");
     panel.textContent=message;
