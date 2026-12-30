@@ -846,7 +846,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
   const panel=document.getElementById("mt5BridgeReadiness");
   if(!panel)return;
   try{
-    const response=await window.pipDominionAuthenticatedFetch(API_BASE_URL+"/api/mt5/connection/status",{cache:"no-store"});
+    const response=await window.pipDominionAuthenticatedFetch("https://pip-dominion-ai-backend.onrender.com/api/mt5/connection/status",{cache:"no-store"});
     const result=await response.json();
     if(!response.ok)throw new Error(result.detail||"Could not check MT5 bridge readiness.");
     panel.textContent=result.message+" Trading remains disabled until the terminal is securely connected and verified.";
