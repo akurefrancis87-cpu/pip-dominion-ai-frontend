@@ -320,6 +320,7 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
     <nav class="nav">
       <button class="active" data-page="dashboard">▦ Dashboard</button>
       <button data-page="markets">◈ Markets</button>
+      <button data-page="bot-control">🤖 Pip Dominion Bot</button>
       <button data-page="calendar">▦ Dominion Forex Calendar</button>
       <button data-page="analysis">✦ AI Analysis</button>
       <button data-page="risk">◉ Dominion Size Calculator</button>
@@ -484,6 +485,45 @@ body:not(.authenticated) .app{display:none!important}#authGate{display:none;min-
           </div>
           <div class="card-note">Trade values will appear after a successful AI analysis.</div>
         </div>
+      </div>
+    </section>
+
+    <section class="page" id="bot-control">
+      <div class="card academy-hero">
+        <div class="card-heading"><div><h2>Pip Dominion XAUUSD Bot</h2><p class="small">Demo-first Expert Advisor integration</p></div><span class="academy-pill">Demo testing only</span></div>
+        <p class="academy-intro">The existing Pip Dominion Tick Scalper source is stored in the backend GitHub repository. This dashboard section is being prepared to monitor and control the MT5 terminal through a secure bridge.</p>
+        <div class="notice"><strong>Trading is currently disabled.</strong><br>The EA is not yet connected to the SiftingIO signal service. Do not enable automated entries until the bridge is installed and verified. The bot must pause when SiftingIO data is unavailable; it must never substitute stale prices or another provider.</div>
+      </div>
+      <div class="grid stats">
+        <div class="card"><div class="card-label">Trading account</div><div class="card-value" id="botAccountStatus">Not connected</div><div class="card-note">MT5 demo terminal bridge required</div></div>
+        <div class="card"><div class="card-label">Market data</div><div class="card-value" id="botMarketStatus">Not verified</div><div class="card-note">SiftingIO only</div></div>
+        <div class="card"><div class="card-label">Trading symbol</div><div class="card-value">XAUUSD</div><div class="card-note">Gold only</div></div>
+        <div class="card"><div class="card-label">Bot mode</div><div class="card-value" id="botModeStatus">DISABLED</div><div class="card-note">Demo testing before any live use</div></div>
+      </div>
+      <div class="grid section-grid">
+        <div class="card">
+          <div class="card-heading"><h2>Connection and test checklist</h2><span class="small">Integration stages</span></div>
+          <div class="analysis-box">
+            <div class="analysis-line"><strong>1. Dashboard section:</strong> Added to Pip Dominion AI.</div>
+            <div class="analysis-line"><strong>2. MT5 terminal bridge:</strong> Not connected yet.</div>
+            <div class="analysis-line"><strong>3. SiftingIO signal bridge:</strong> Not connected yet.</div>
+            <div class="analysis-line"><strong>4. Demo execution verification:</strong> Pending bridge and terminal setup.</div>
+            <div class="analysis-line"><strong>5. Live trading:</strong> Locked during development.</div>
+          </div>
+          <div class="notice">The website cannot directly control an MT5 desktop terminal by itself. The Expert Advisor must run inside MT5 and communicate securely with the Pip Dominion backend. We will verify the demo account and test order handling before enabling any automated entries.</div>
+        </div>
+        <div class="card">
+          <div class="card-heading"><h2>Bot safety settings</h2><span class="small">Current design</span></div>
+          <div class="trade-item"><span>Allowed instrument</span><strong>XAUUSD only</strong></div>
+          <div class="trade-item"><span>Data source for decisions</span><strong>SiftingIO only</strong></div>
+          <div class="trade-item"><span>When SiftingIO is unavailable</span><strong>Pause new entries</strong></div>
+          <div class="trade-item"><span>Initial account</span><strong>MT5 demo</strong></div>
+          <div class="trade-item"><span>Execution controls</span><strong>Locked until bridge verification</strong></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:17px">
+        <div class="card-heading"><h2>Bot activity</h2><span class="small">Will populate after secure bridge connection</span></div>
+        <div id="botActivityLog" class="analysis-box">No terminal activity received yet. No trades have been initiated by this dashboard.</div>
       </div>
     </section>
 
@@ -849,6 +889,7 @@ function showPage(pageId) {
   const titles = {
     dashboard:"Trading Dashboard",
     markets:"Market Watchlist",
+    "bot-control":"Pip Dominion Bot",
     calendar:"Dominion Forex Calendar",
     analysis:"AI Market Analysis",
     risk:"Dominion Size Calculator",
